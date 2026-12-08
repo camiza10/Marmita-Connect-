@@ -1,3 +1,4 @@
+import { verifyBuiltFrontendBundleContent } from "./frontend-config-diagnostics";
 import { describe, expect, it, beforeEach } from "vitest";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -520,11 +521,11 @@ describe("AF-03 & AF-04 â€” Health Check com frontendConfig real e estados explÃ
       expect(raw).not.toContain(VALID_ANON);
       expect(raw).not.toContain("configDiagnostics");
       const json = JSON.parse(raw) as { checks: Record<string, string> };
-      expect(json.checks.server).toBe("ok");
-      expect(json.checks.supabaseConfig).toBe("ok");
-      expect(json.checks.frontendConfig).toBe("misconfigured");
-      expect(json.checks.postgresql).toBe("ok");
-      expect(json.checks.supabaseAuth).toBe("ok");
+      expect(json.checks["server"]).toBe("ok");
+      expect(json.checks["supabaseConfig"]).toBe("ok");
+      expect(json.checks["frontendConfig"]).toBe("misconfigured");
+      expect(json.checks["postgresql"]).toBe("ok");
+      expect(json.checks["supabaseAuth"]).toBe("ok");
     } finally {
       restoreEnv();
     }
@@ -549,13 +550,14 @@ describe("AF-03 & AF-04 â€” Health Check com frontendConfig real e estados explÃ
         {
           fetchImpl: okFetch,
           supabaseAdminOverride: failingAdmin,
+          bundleInspectionOverride: verifyBuiltFrontendBundleContent([{name:"assets/app.js",content:VALID_URL+" "+VALID_ANON}],{publicUrl:VALID_URL,publicAnonKey:VALID_ANON}),
           frontendConfigOverride: { viteSupabaseUrl: VALID_URL, viteSupabaseAnonKey: VALID_ANON },
         },
       );
       expect(resPgDown.status).toBe(503);
       const jPgDown = (await resPgDown.json()) as { checks: Record<string, string> };
-      expect(jPgDown.checks.frontendConfig).toBe("ok");
-      expect(jPgDown.checks.postgresql).toBe("down");
+      expect(jPgDown.checks["frontendConfig"]).toBe("ok");
+      expect(jPgDown.checks["postgresql"]).toBe("down");
 
       resetPublicHealthCacheForTest();
       delete process.env["SUPABASE_SERVICE_ROLE_KEY"];
@@ -563,12 +565,13 @@ describe("AF-03 & AF-04 â€” Health Check com frontendConfig real e estados explÃ
         new Request("https://marmita.test/api/public/health"),
         {
           fetchImpl: okFetch,
+          bundleInspectionOverride: verifyBuiltFrontendBundleContent([{name:"assets/app.js",content:VALID_URL+" "+VALID_ANON}],{publicUrl:VALID_URL,publicAnonKey:VALID_ANON}),
           frontendConfigOverride: { viteSupabaseUrl: VALID_URL, viteSupabaseAnonKey: VALID_ANON },
         },
       );
       expect(resNoSrv.status).toBe(503);
       const jNoSrv = (await resNoSrv.json()) as { checks: Record<string, string> };
-      expect(jNoSrv.checks.supabaseConfig).toBe("misconfigured");
+      expect(jNoSrv.checks["supabaseConfig"]).toBe("misconfigured");
     } finally {
       restoreEnv();
     }

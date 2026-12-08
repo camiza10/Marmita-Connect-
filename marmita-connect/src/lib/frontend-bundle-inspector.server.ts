@@ -62,6 +62,8 @@ export function inspectBuiltFrontendBundleFromDisk(options?: {
     env["GEMINI_API_KEY"],
     env["WHATSAPP_APP_SECRET"],
     env["WHATSAPP_ACCESS_TOKEN"],
+    env["EVOLUTION_API_KEY"],
+    env["WHATSAPP_QR_WEBHOOK_SECRET"],
     env["CRON_SECRET"],
     env["CRON_SECRET_PREVIOUS"],
   ].filter((v): v is string => typeof v === "string" && v.trim().length >= 16);

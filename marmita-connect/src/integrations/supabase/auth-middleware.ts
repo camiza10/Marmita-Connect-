@@ -94,12 +94,12 @@ export async function verifyRemoteSupabaseSession(
       banned_until?: string | null;
     } | null;
   } | null = null;
-  let userError: { status?: number; code?: string; message?: string } | null = null;
+  let userError: Awaited<ReturnType<typeof supabase.auth.getUser>>["error"];
 
   try {
     const res = token ? await supabase.auth.getUser(token) : await supabase.auth.getUser();
-    userData = res.data as typeof userData;
-    userError = (res.error ?? null) as typeof userError;
+    userData = res.data;
+    userError = res.error;
   } catch (err) {
     logStructuredAuthDiagnostic({
       operation: "auth_middleware",
@@ -286,11 +286,11 @@ export const requireSupabaseAuth = createMiddleware({ type: "function" }).server
           banned_until?: string | null;
         } | null;
       } | null = null;
-      let userError: { status?: number; code?: string; message?: string } | null = null;
+      let userError: Awaited<ReturnType<typeof supabase.auth.getUser>>["error"];
       try {
         const res = await supabase.auth.getUser(token);
         userData = res.data;
-        userError = (res.error ?? null) as typeof userError;
+        userError = res.error;
       } catch (err) {
         logStructuredAuthDiagnostic({
           operation: "auth_middleware",

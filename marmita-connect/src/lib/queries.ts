@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -48,7 +49,7 @@ export type OrderCursor = {
 };
 
 export type OrderQueryOptions = {
-  companyId?: string;
+  companyId?: string | undefined;
   customerId?: string;
   fromDate?: string;
   toDate?: string;
@@ -69,7 +70,7 @@ export type PaymentCursor = {
 };
 
 export type PaymentQueryOptions = {
-  companyId?: string;
+  companyId?: string | undefined;
   customerId?: string;
   fromDate?: string;
   toDate?: string;
@@ -85,7 +86,7 @@ export type CustomerCursor = {
 };
 
 export type CustomerQueryOptions = {
-  companyId?: string;
+  companyId?: string | undefined;
   customerIds?: string[];
   status?: Customer["status"] | Customer["status"][];
   search?: string;
@@ -253,7 +254,7 @@ export async function fetchCustomersByIdsChunked(
  */
 export async function fetchAll<T>(
   pageFn: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
-  options?: { pageSize?: number; page?: number; maxPages?: number },
+  options?: { pageSize?: number; page?: number | undefined; maxPages?: number },
 ): Promise<T[]> {
   const pageSize = Math.min(Math.max(1, options?.pageSize ?? PAGE), PAGE);
   if (typeof options?.page === "number" && options.page >= 0) {
@@ -876,12 +877,12 @@ export function useWhatsAppConnection(companyId?: string) {
     enabled: Boolean(companyId),
     queryFn: async (): Promise<Pick<
       WhatsConnection,
-      "id" | "phone_number_id" | "whatsapp_business_account_id" | "status" | "display_phone_number"
+      "id" | "phone_number_id" | "whatsapp_business_account_id" | "status" | "display_phone_number" | "connection_mode"
     > | null> => {
       if (!companyId) return null;
       const { data, error } = await supabase
         .from("whatsapp_connections")
-        .select("id, phone_number_id, whatsapp_business_account_id, status, display_phone_number")
+        .select("id, phone_number_id, whatsapp_business_account_id, status, display_phone_number, connection_mode")
         .eq("company_id", companyId)
         .maybeSingle();
       if (error) throw error;
@@ -947,8 +948,74 @@ export function useCustomers(options?: CustomerQueryOptions) {
   });
 }
 
+
+export const REALTIME_POLLING_INTERVAL_MS = 15_000;
+
+export const DASHBOARD_SYNC_QUERY_KEYS = [
+  ["orders"],
+  ["messages"],
+  ["customers"],
+  ["payments"],
+  ["customer_balances_authoritative"],
+] as const;
+
+export function invalidateOperationalQueries(qc: ReturnType<typeof useQueryClient>) {
+  for (const queryKey of DASHBOARD_SYNC_QUERY_KEYS) {
+    void qc.invalidateQueries({ queryKey: [...queryKey] });
+  }
+}
+
+/**
+ * MISSÃO 12:
+ * Atualização automática do dashboard e da tela de pedidos via Supabase Realtime
+ * (filtrado estritamente por company_id) com fallback de polling em 15s.
+ */
+export function useRealtimeDashboardSync(companyId?: string) {
+  const qc = useQueryClient();
+
+  useEffect(() => {
+    if (!companyId) return;
+    const channelFn = (supabase as unknown as { channel?: (name: string) => unknown }).channel;
+    if (typeof channelFn !== "function") return;
+
+    const channel = supabase
+      .channel(`marmita-realtime-${companyId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "orders", filter: `company_id=eq.${companyId}` },
+        () => invalidateOperationalQueries(qc),
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "whatsapp_messages",
+          filter: `company_id=eq.${companyId}`,
+        },
+        () => invalidateOperationalQueries(qc),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "payments", filter: `company_id=eq.${companyId}` },
+        () => invalidateOperationalQueries(qc),
+      )
+      .subscribe();
+
+    return () => {
+      const removeFn = (supabase as unknown as { removeChannel?: (ch: unknown) => void })
+        .removeChannel;
+      if (typeof removeFn === "function") {
+        removeFn(channel);
+      }
+    };
+  }, [companyId, qc]);
+}
+
 export function useOrders(options?: OrderQueryOptions) {
   return useQuery({
+    refetchInterval: REALTIME_POLLING_INTERVAL_MS,
+    refetchIntervalInBackground: false,
     queryKey: [
       "orders",
       options?.companyId ?? "current",
@@ -1151,6 +1218,8 @@ export function useDashboardData(companyId?: string) {
 
 export function useMessages() {
   return useQuery({
+    refetchInterval: REALTIME_POLLING_INTERVAL_MS,
+    refetchIntervalInBackground: false,
     queryKey: ["messages"],
     queryFn: async (): Promise<WhatsMessage[]> => {
       const { data, error } = await supabase

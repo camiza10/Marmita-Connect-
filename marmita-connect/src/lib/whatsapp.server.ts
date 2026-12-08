@@ -3,9 +3,36 @@ import { z } from "zod";
 import { verifyRemoteSupabaseSession } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 
+export const WHATSAPP_INBOUND_ONLY = true as const;
+
+/**
+ * MISSÃO 12 (Regra de arquitetura somente-entrada):
+ * O Marmita Connect opera estritamente como receptor e interpretador inteligente (WhatsApp -> Marmita Connect).
+ * Qualquer tentativa de envio de mensagem ativa, resposta automática, confirmação ou chatbot de saída
+ * é bloqueada explicitamente em tempo de execução.
+ */
+export function assertInboundOnlyWhatsAppPolicy(action = "send_outbound_message"): never {
+  throw new Error(
+    `WHATSAPP_OUTBOUND_DISABLED: operação "${action}" bloqueada pela política somente-entrada do Marmita Connect.`,
+  );
+}
+
+export async function sendWhatsAppOutboundMessage(
+  _params?: { companyId?: string; to?: string; text?: string },
+): Promise<never> {
+  return assertInboundOnlyWhatsAppPolicy("sendWhatsAppOutboundMessage");
+}
+
 const schema = z.object({
-  phoneNumberId: z.string().trim().regex(/^\d{5,32}$/),
-  wabaId: z.string().trim().regex(/^\d{5,32}$/),
+  phoneNumberId: z.string().trim().min(3).max(64),
+  wabaId: z.string().trim().min(3).max(64).optional().default(""),
+  connectionMode: z
+    .enum(["cloud_api", "cloud_coexistence", "qr_bridge_inbound"])
+    .optional()
+    .default("cloud_api"),
+  coexistenceEnabled: z.boolean().optional().default(false),
+  providerInstanceId: z.string().trim().max(80).optional().default(""),
+  displayPhoneNumber: z.string().trim().max(30).optional().default(""),
 });
 
 export type WhatsAppAuthContext = {
@@ -68,7 +95,7 @@ export async function authorizeWhatsAppAdminOperation(
 
 export async function executeLinkWhatsAppNumber(
   context: WhatsAppAuthContext,
-  data: z.infer<typeof schema>,
+  data: z.input<typeof schema>,
   deps?: {
     supabaseAdmin?: SupabaseClient<Database>;
     fetchImpl?: typeof fetch;
@@ -76,56 +103,87 @@ export async function executeLinkWhatsAppNumber(
   },
 ) {
   const { companyId } = await authorizeWhatsAppAdminOperation(context);
-
-  const token = deps?.whatsappAccessToken ?? process.env["WHATSAPP_ACCESS_TOKEN"];
-  if (!token) throw new Error("Integração com a Meta não configurada.");
-
-  const fetchFn = deps?.fetchImpl ?? fetch;
-  const res = await fetchFn(
-    `https://graph.facebook.com/v21.0/${data.wabaId}/phone_numbers?fields=id,display_phone_number`,
-    { headers: { Authorization: `Bearer ${token}` } },
-  );
-  const body = (await res.json().catch(() => ({}))) as {
-    data?: { id: string; display_phone_number?: string }[];
-    error?: { code?: number };
-  };
-  if (!res.ok) {
-    if (body.error?.code === 190) {
-      throw new Error("O token de acesso da Meta expirou. Gere um token permanente e atualize-o.");
-    }
-    throw new Error("A Meta não confirmou esta conta do WhatsApp Business.");
-  }
-  const phone = body.data?.find((p) => p.id === data.phoneNumberId);
-  if (!phone) {
-    throw new Error("Este Phone Number ID não pertence à conta do WhatsApp Business informada.");
-  }
-
+  const parsed = schema.parse(data);
+  const mode = parsed.connectionMode;
   const supabaseAdmin =
     deps?.supabaseAdmin ?? (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+
+  let resolvedPhoneId = parsed.phoneNumberId.trim();
+  let resolvedWabaId = parsed.wabaId.trim();
+  let resolvedDisplayPhone: string | null = parsed.displayPhoneNumber.trim() || null;
+
+  if (mode === "qr_bridge_inbound") {
+    throw new Error("Use Conectar WhatsApp para parear por QR Code.");
+  } else {
+    if (!/^\d{5,32}$/.test(resolvedPhoneId) || !/^\d{5,32}$/.test(resolvedWabaId)) {
+      throw new Error("Informe os IDs numéricos copiados do Meta Developers.");
+    }
+
+    const token = deps?.whatsappAccessToken ?? process.env["WHATSAPP_ACCESS_TOKEN"];
+    if (!token) throw new Error("Integração com a Meta não configurada.");
+
+    const fetchFn = deps?.fetchImpl ?? fetch;
+    const res = await fetchFn(
+      `https://graph.facebook.com/v21.0/${resolvedWabaId}/phone_numbers?fields=id,display_phone_number`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    const body = (await res.json().catch(() => ({}))) as {
+      data?: { id: string; display_phone_number?: string }[];
+      error?: { code?: number };
+    };
+    if (!res.ok) {
+      if (body.error?.code === 190) {
+        throw new Error("O token de acesso da Meta expirou. Gere um token permanente e atualize-o.");
+      }
+      throw new Error("A Meta não confirmou esta conta do WhatsApp Business.");
+    }
+    const phone = body.data?.find((p) => p.id === resolvedPhoneId);
+    if (!phone) {
+      throw new Error("Este Phone Number ID não pertence à conta do WhatsApp Business informada.");
+    }
+    resolvedDisplayPhone = phone.display_phone_number ?? resolvedDisplayPhone;
+  }
 
   const taken = await supabaseAdmin
     .from("whatsapp_connections")
     .select("company_id")
-    .eq("phone_number_id", data.phoneNumberId)
+    .eq("phone_number_id", resolvedPhoneId)
     .maybeSingle();
   if (taken.data && taken.data.company_id !== companyId) {
     throw new Error("Este número já está vinculado a outra conta.");
   }
 
-  const row = {
+  const baseRow = {
     company_id: companyId,
-    phone_number_id: data.phoneNumberId,
-    whatsapp_business_account_id: data.wabaId,
-    status: "ativo",
+    phone_number_id: resolvedPhoneId,
+    whatsapp_business_account_id: resolvedWabaId,
+    status: "ativo" as const,
     verified_at: new Date().toISOString(),
-    display_phone_number: phone.display_phone_number ?? null,
+    display_phone_number: resolvedDisplayPhone,
   };
 
-  const saved = await supabaseAdmin
+  let saved = await supabaseAdmin
     .from("whatsapp_connections")
-    .upsert(row, { onConflict: "company_id" })
+    .upsert(
+      {
+        ...baseRow,
+        connection_mode: mode,
+        provider_instance_id: null,
+        coexistence_enabled: mode === "cloud_coexistence" || Boolean(parsed.coexistenceEnabled),
+      } as never,
+      { onConflict: "company_id" },
+    )
     .select("id, phone_number_id, whatsapp_business_account_id, status")
     .single();
+
+  if (saved.error && /connection_mode|provider_instance_id|coexistence_enabled/i.test(saved.error.message)) {
+    saved = await supabaseAdmin
+      .from("whatsapp_connections")
+      .upsert(baseRow, { onConflict: "company_id" })
+      .select("id, phone_number_id, whatsapp_business_account_id, status")
+      .single();
+  }
+
   if (saved.error) {
     if (saved.error.code === "23505") {
       throw new Error("Este número já está vinculado a outra conta.");
@@ -154,10 +212,10 @@ export async function executeDisconnectWhatsAppNumber(
 
   const updated = await supabaseAdmin
     .from("whatsapp_connections")
-    .update({ status: "desconectado" })
-    .eq("company_id", companyId);
+    .update({ status: "inativo" })
+    .eq("company_id", companyId).neq("connection_mode", "qr_bridge_inbound").select("id").maybeSingle();
 
-  if (updated.error) {
+  if (updated.error || !updated.data) {
     throw new Error("Não foi possível desconectar o número do WhatsApp.");
   }
 

@@ -169,6 +169,27 @@
       "when": 1795000000000,
       "tag": "0023_argon4_missao07_4_security_and_regression_fixes",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795100000000,
+      "tag": "0024_missao12_menu_items_and_whatsapp_receptor",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795200000000,
+      "tag": "0025_whatsapp_qr_connection",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795300000000,
+      "tag": "0026_guard_unallocated_payment_at_classification",
+      "breakpoints": true
     }
   ]
 }

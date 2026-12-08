@@ -1,0 +1,250 @@
+arquivo,suite,teste,resultado
+tests/financial-database.test.ts,"isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)",proposal leaves all synthetic historical fields and balances intact,passed
+tests/financial-database.test.ts,"isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)",creates pending 6G+3P for exactly R$174 without a payment,passed
+tests/financial-database.test.ts,"isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)",pending creation is idempotent,passed
+tests/financial-database.test.ts,"isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)",OK traverses real evaluator and SQL transaction preserving one BRL174 sale,passed
+tests/financial-database.test.ts,"isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)",OKK traverses real evaluator and SQL transaction preserving one BRL174 sale,passed
+tests/financial-database.test.ts,"isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)",same event returns persistent duplicate without a second audit or transition,passed
+tests/financial-database.test.ts,"isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)",same event with conflicting command never overwrites original,passed
+tests/financial-database.test.ts,"isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)",distinct event cannot classify an already classified order,passed
+tests/financial-database.test.ts,"isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)",concurrent OK/OKK has exactly one committed classification,passed
+tests/financial-database.test.ts,"isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)",concurrent same event has one classification and one duplicate,passed
+tests/financial-database.test.ts,"isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)",FIFO skips pending R$174 and settles only old R$100 debt,passed
+tests/financial-database.test.ts,"isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)",partial R$40 payment blocks pending classification and does not settle it,passed
+tests/financial-database.test.ts,"isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)",revalida o saldo no commit OK após leitura anterior ao pagamento,passed
+tests/financial-database.test.ts,"isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)",revalida o saldo no commit OKK após leitura anterior ao pagamento,passed
+tests/financial-database.test.ts,"isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)",new fiado participates in FIFO and settles without repricing,passed
+tests/financial-database.test.ts,"isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)",concurrent payments preserve sum and leave pending untouched,passed
+tests/financial-database.test.ts,"isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)",idempotent register_payment with same _idempotency_key creates only 1 payment and reconciles safely,passed
+tests/financial-database.test.ts,"isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)","QR: duas empresas, mesmo telefone, reinício do cliente SQL, OK/OKK e idempotência",passed
+tests/financial-database.test.ts,"isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)",confirma em paralelo dois clientes da mesma marmitaria na conversa correspondente,passed
+tests/financial-database.test.ts,"isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)",zz_financial_require_audit_event blocks privileged direct classification without financial_events row,passed
+tests/staging-whatsapp-gemini-live.test.ts,,1. Valida assinatura HMAC-SHA256 no handler HTTP real POST /api/public/whatsapp/meta-webhook,passed
+tests/staging-whatsapp-gemini-live.test.ts,Integração Real WhatsApp Webhook + Worker + Gemini 2.5 Flash + Classificação OK/OKK,"2, 3, 4 e 5. Persiste mensagem antes do HTTP 200, processa pelo worker real com Gemini 2.5 Flash e cria pedido de R$ 96,00 calculado pelo PostgreSQL",skipped
+tests/staging-whatsapp-gemini-live.test.ts,Integração Real WhatsApp Webhook + Worker + Gemini 2.5 Flash + Classificação OK/OKK,"6, 7 e 8. Classifica OK pelo fluxo real sem dívida, classifica OKK pelo webhook de eco comercial gerando Contas a Receber e bloqueia duplicata",skipped
+tests/staging-whatsapp-gemini-live.test.ts,Integração Real WhatsApp Webhook + Worker + Gemini 2.5 Flash + Classificação OK/OKK,9 e 10. Encaminha mensagem sem quantidade para 'revisar' e garante isolamento entre Empresa A e Empresa B,skipped
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)",AUD6-01: exporta normalizePhone e isValidNormalizedPhone em src/lib/format.ts e unifica phoneKey,passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)",AUD-01 & ARGON4-01: protege posse do lease com fencing token (lease_generation) e impede que worker expirado sobrescreva worker ativo,passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)","AUD3-01, AUD5-05, AUD6-06 & AUD6-08: claim_whatsapp_queue_batch limita fairness_slot, limpa next_retry_at=NULL, varre processando expirado para revisar e possui índices de suporte",passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)",AUD-02: handleMetaMessages delega integralmente para enqueueMetaMessages + drainWhatsAppQueue sem inserir status='processando',passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)","AUD-03, ARGON4-02 & AUD3-02: unifica namespace de advisory lock (:customer_phone:) e recupera de 23505 sem duplicar clientes",passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)","AUD3-03, AUD5-03, AUD6-04 & AUD6-07: valida assinatura real de selectCandidateAwaitingOrdersForReview (customerId + phone obrigatório) e evaluateEchoReconciliationOutcome (isDuplicate)",passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)","AUD-04, AUD-05, AUD3-04, AUD5-02, AUD6-02, AUD6-05 & AUD6-09: retry manual persiste auditoria de bloqueio sem rollback, exige financial_require_operator e sanitiza objetos aninhados",passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)","AUD-06, AUD-09, AUD3-05, AUD5-04 & AUD6-04: executa a função real fetchCustomersByIdsChunked({ companyId, customerIds, supabaseClient }) para 100, 300, 1.500, 5.000 e 10.000 devedores",passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)",AUD-07 & AUD-08: executa paginação server-side e paginação por cursor real (RPC / PostgREST .or) sem perda nem duplicação,passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)","AUD5-01, AUD6-03, AUD-10, ARGON4-07, AUD3-06, AUD3-07, AUD3-08 & AUD8-01..04: valida correção de 3 argumentos em staging-pg-concurrency-and-load.mjs, RLS de companies, types.ts, migration 0017, workflow de backup, cleanup Gemini e fronteira cliente/servidor",passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)","FOR-01: valida autorização administrativa estrita em linkWhatsAppNumber e disconnectWhatsAppNumber (admin autorizado, operador sem privilégio, outra empresa, não autenticado, empresa inexistente e RPC indisponível)",passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)","FOR-03: preserva body original ('OK' e 'OKK') e parsed.echo_meta em MULTIPLOS_PEDIDOS_ELEGIVEIS, sem duplicar eventos financeiros em retries",passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)","FOR-05: unifica authenticateCronRequest com digest SHA-256 de tamanho fixo e suporte a CRON_SECRET_PREVIOUS (segredo correto, incorreto, antigo, ausente, vazio e formato inválido)",passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)",FOR-08 & FOR-09: valida revogação remota de sessão (verifyRemoteSupabaseSession) e autorização operacional obrigatória em interpretMessage,passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)","FOR-10: resolve colisão em activeInProcessMessageLocks quando o PostgreSQL emite lease_generation superior após retry manual, bloqueando geração obsoleta (fencing token monotônico)",passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)","FOR-11: oculta contagens internas da fila e configuredIntegrations na resposta pública de /api/public/health, mantendo detalhes para monitor autenticado com CRON_SECRET",passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)","FOR-02, FOR-04, FOR-06, FOR-07 & FOR-12: valida contratos SQL na migration 0018, suíte de homologação e preservação das migrations históricas 0000-0017",passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)","C-09 / M-02 (FQ-01 a FQ-18): garante claim fail-closed sem fallback SELECT+UPDATE, fencing token monotônico, heartbeat validado e finalização idempotente",passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)","Missão 03 (M03-01 a M03-26 — AUD-M02-01 a AUD-M02-05): valida expiração temporal em release/complete, normalizador seguro de bigint, fencing transacional em ecos OK/OKK, documentação de permissões e pipeline reproduzível",passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)","Missão 07 (AF-01 a AF-11): valida proteção de lease na reentrega (AF-01), fila durável e cron (AF-02), retry manual fail-closed (AF-06), mutações via Server Functions (AF-07), financial_register_payment (AF-08), rate limit/replay (AF-05), lanes concorrentes (AF-09), LGPD (AF-10) e CI (AF-11)",passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)","Missão 07.2 (Migration 0022): comprova correção de REG-M07-01, REG-M07-02, AUD-07.1-01..08 e AF-01..AF-10",passed
+src/lib/argon4-fixes.test.ts,"Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4-01..07, AUD-01..10, AUD3-01..08, AUD5-01..05, AUD6-01..09 e AUD8-01..04)","Missão 07.4 (Migration 0023): comprova correção de AUD-07.3-01 (extractBusinessEchoes), AUD-07.3-02 (financial_register_payment SECURITY INVOKER + dual SECURITY DEFINER), AUD-07.3-04 (lgpd_purge_expired_message_bodies REVOKE) e AUD-07.3-05 (política explícita de IP)",passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,01. Pedido recebido (3G + 2M = R$ 96) e classificado com 'OK' vira pago na hora,passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,02. Pedido recebido (6G + 3M = R$ 174) e classificado com 'OKK' vira fiado,passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,03. Pedido sem confirmação permanece em 'aguardando_classificacao',passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,04. Cliente enviando 'OK' pelo WhatsApp é bloqueado (ORIGEM_NAO_AUTORIZADA) e não altera nada,passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,05. Cliente enviando 'OKK' pelo WhatsApp é bloqueado (ORIGEM_NAO_AUTORIZADA) e não altera nada,passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,06. Comando enviado pela própria marmitaria (smb_message_echoes) classifica corretamente,passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,07. Comando enviado hoje não altera pedido de ontem (PEDIDO_FORA_DO_PERIODO_PERMITIDO),passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,08. Pedido único do dia é identificado automaticamente com segurança mesmo se houver pedido ontem,passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,09. Dois pedidos pendentes do mesmo cliente no dia bloqueiam associação automática (MULTIPLOS_PEDIDOS_ELEGIVEIS) e vão para revisão,passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,10. Pedido já classificado com OK não pode ser reclassificado com OKK (PEDIDO_JA_CLASSIFICADO),passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,11. Webhook duplicado (mesmo eventId da Meta) retorna duplicate sem duplicar venda ou auditoria,passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,12. Clique duplo no botão do painel (mesmo eventId) é idempotente,passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,"13. Calcula exatamente os exemplos oficiais (96, 174, 286, 570) e respeita preços por empresa",passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,14. Mudança de preço da empresa não altera o valor de pedidos já registrados ao confirmar ou entregar,passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,15. 'OK' atualiza imediatamente Vendas Pagas e Valor Efetivamente Recebido,passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,16. 'OKK' atualiza Vendas Fiadas e Contas a Receber sem somar como dinheiro recebido,passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,17. Pagamento posterior de fiado reduz Contas a Receber e aumenta Valor Recebido sem duplicar venda ou marmitas,passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,"18. Dashboard separa Vendas Pagas, Vendas Fiadas, Pedidos Aguardando e Indicadores Gerais com precisão",passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,19. Isolamento multiempresa: Empresa B não acessa nem classifica pedidos da Empresa A,passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,20. Duas confirmações simultâneas (OK e OKK) resultam em apenas 1 classificação confirmada,passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,"21. Cliente escreve 'Manda 3 G e 2 M, vou pagar agora.' -> pedido nasce obrigatoriamente como aguardando_classificacao",passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,"22. Cliente escreve 'Manda 3 G e 2 M, coloca na minha conta.' -> pedido nasce obrigatoriamente como aguardando_classificacao",passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,"23. Cliente escreve 'Manda 3 G e 2 M, pago depois.' -> pedido nasce obrigatoriamente como aguardando_classificacao",passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,"24-27. Pedidos recebidos às 07:00, 10:00 e 11:00 permanecem aguardando confirmação sem automação às 10h",passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,"28. A marmitaria confirma pedidos individualmente às 10:30, 11:15 e 15:40 BRT no mesmo dia",passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,29. Pedidos aguardando têm impacto zero em Vendas Pagas e em Contas a Receber,passed
+src/lib/financial-activation.test.ts,30 Mandatory Tests — Definitive OK / OKK Financial Confirmation Flow,"30. Após OK ou OKK, os pedidos saem de Aguardando e entram imediatamente em Vendas Pagas ou Vendas Fiadas no Dashboard",passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),OK only requests PAGO on the existing order,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),OKK only requests FIADO on the existing order,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects non-exact command ok,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects non-exact command okk,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects non-exact command  OK,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),"rejects non-exact command OK
+",passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),"rejects non-exact command ok, obrigado",passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects non-exact command ok pode mandar,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects non-exact command okk depois pago,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects non-exact command confirmo OK,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects non-exact command O,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects customer despite authorization flags,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects unknown despite authorization flags,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects unauthorized employees,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects unverified provenance,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),requires independent messages,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects quoted commands,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects forwarded commands,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects missing quoted metadata,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects missing forwarded metadata,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects missing standalone metadata,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects unidentified events,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects repeated events,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),requires a real local date null,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),requires a real local date 2026-02-30,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),requires a real local date UTC,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects delayed commands,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),requires companyId,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),requires customerId,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),requires conversationId,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),requires phone,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects invalid phone,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects explicit order conflicting on companyId,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects explicit order conflicting on customerId,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects explicit order conflicting on conversationId,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects explicit order conflicting on phone,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),never falls back from an unknown explicit ID,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects yesterday even with explicit ID,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),does not select old debt as fallback,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects cancelled orders,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),does not reclassify PAGO,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),does not reclassify FIADO,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects prior confirmations,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),blocks PARTIAL allocation,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),blocks UNKNOWN allocation,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),never invents an invalid amount 0,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),never invents an invalid amount -1,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),never invents an invalid amount NaN,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),never invents an invalid amount Infinity,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),rejects two eligible orders instead of choosing newest,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),accepts an explicit validated ID among two eligible orders,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),accepts exactly one eligible order without explicit ID,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),does not bypass unknown partials on another candidate,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),returns no fabricated order or value for missing context,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),uses Brazilian day at 2026-10-27T02:59:59Z,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),uses Brazilian day at 2026-10-27T03:00:00Z,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),uses Brazilian day at 2026-10-27T03:00:01Z,passed
+src/lib/financial-command.test.ts,Financial command preparation (no persistence),blocks a previously valid command after local midnight,passed
+src/lib/financial-state.test.ts,pending infrastructure balance compatibility,pending R$174 creates no confirmed debt,passed
+src/lib/financial-state.test.ts,pending infrastructure balance compatibility,pending never appears in the confirmed unpaid detail,passed
+src/lib/financial-state.test.ts,pending infrastructure balance compatibility,"legacy debt 100 + 40 minus partial payment 50 remains 90, on-spot 60 excluded",passed
+src/lib/financial-state.test.ts,pending infrastructure balance compatibility,null legacy state and missing state have identical balances,passed
+src/lib/financial-state.test.ts,pending infrastructure balance compatibility,OK paid-on-spot R$174 is not debt,passed
+src/lib/financial-state.test.ts,pending infrastructure balance compatibility,OKK R$174 is one debt,passed
+src/lib/financial-state.test.ts,pending infrastructure balance compatibility,FIFO-settled new fiado minus R$174 payment is zero,passed
+src/lib/financial-state.test.ts,pending infrastructure balance compatibility,pending cannot absorb R$40 customer credit,passed
+src/lib/financial-state.test.ts,pending infrastructure balance compatibility,cancelled debt is excluded,passed
+src/lib/interpret-and-format.test.ts,format helpers & Brazil timezone (America/Sao_Paulo),converts late-night BRT UTC timestamps to the same Brazilian calendar day,passed
+src/lib/interpret-and-format.test.ts,format helpers & Brazil timezone (America/Sao_Paulo),formats P / M / G sizes clearly,passed
+src/lib/interpret-and-format.test.ts,format helpers & Brazil timezone (America/Sao_Paulo),normalizes Brazilian phone numbers consistently,passed
+src/lib/interpret-and-format.test.ts,Meta webhook message & business echo extraction,"extracts inbound text messages with WABA ID, phone number ID, sender and profile name",passed
+src/lib/interpret-and-format.test.ts,Meta webhook message & business echo extraction,extracts smb_message_echoes sent by the business,passed
+src/lib/interpret-and-format.test.ts,Direct Google Gemini API (gemini-2.5-flash) & Operational Resilience,calls official Google Gemini API with temperature=0 and responseSchema and parses candidates[],passed
+src/lib/interpret-and-format.test.ts,Direct Google Gemini API (gemini-2.5-flash) & Operational Resilience,retries with exponential backoff on 429/503 and succeeds on subsequent attempt,passed
+src/lib/interpret-and-format.test.ts,Direct Google Gemini API (gemini-2.5-flash) & Operational Resilience,persists message durably with status='erro' when Gemini is completely unavailable and recovers on retry without duplicating order,passed
+src/lib/missao11-2-security-audit.test.ts,AF-11.1 — Validação remota de sessão e banimento nas operações financeiras,"01. Permite JWT válido de usuário ativo e bloqueia usuário banido (USER_BANNED), expirado (TOKEN_EXPIRED), inválido (TOKEN_INVALID), Auth indisponível e chave inválida sem mutar dados",passed
+src/lib/missao11-2-security-audit.test.ts,AF-11.2 — Limite real de corpo do webhook durante a leitura por stream,01. Aceita corpo abaixo e exatamente no limite (1.000.000 bytes),passed
+src/lib/missao11-2-security-audit.test.ts,AF-11.2 — Limite real de corpo do webhook durante a leitura por stream,"02. Interrompe e cancela o stream ao ultrapassar o limite (sem carregar tudo), rejeita Content-Length falso/grande/pequeno e stream interrompido",passed
+src/lib/missao11-2-security-audit.test.ts,AF-11.3 — Diagnóstico rigoroso do Supabase Auth (nunca aceitar 404/3xx/5xx/JSON inválido),"01. Aceita apenas /health 200 + /settings 200 JSON válido; rejeita 401, 403, 404, 3xx, 500, JSON inválido, rede e chave malformada",passed
+src/lib/missao11-2-security-audit.test.ts,AF-11.4 — Comprovação real do bundle público do frontend,"01. Comprova URL e chave pública no bundle, detecta ausência e bloqueia vazamento de segredos",passed
+src/lib/missao11-2-security-audit.test.ts,AF-11.5 — Força mínima obrigatória do CRON_SECRET (>= 32 bytes),"01. Rejeita ausente, vazio, espaços, curto (< 32 bytes), baixa entropia e rotação com segredo fraco; aceita atual e anterior fortes",passed
+src/lib/missao11-2-security-audit.test.ts,AF-11.6 — Rate limit distribuído fail-closed em produção,"01. Em produção, erro/exceção/resposta inválida na RPC retorna 503 controlado sem degradar silenciosamente para Map em memória; em teste usa memory_fallback_test",passed
+src/lib/missao11-2-security-audit.test.ts,AF-11.6 — Rate limit distribuído fail-closed em produção,02. handleMetaWebhookPost retorna 401 para assinatura inválida antes do rate limit e 503 se rate limit distribuído falhar em produção,passed
+src/lib/missao11-2-security-audit.test.ts,AF-11.8 & Isolamento Multi-Tenant — Concorrência entre instâncias independentes no provisionamento,01. Duas instâncias independentes reparando perfil órfão simultaneamente terminam com 1 única empresa e 0 empresas órfãs,passed
+src/lib/missao11-2-security-audit.test.ts,AF-11.8 & Isolamento Multi-Tenant — Concorrência entre instâncias independentes no provisionamento,02. Isolamento multi-tenant: operador sem permissão administrativa ou de outra empresa é bloqueado em updateCompanyPrices e saveCompanyCustomer,passed
+src/lib/missao11-3-final-hardening.test.ts,"AF-11.4 — Verificação Recursiva Real do Bundle Público, Build/CI e /api/public/health",1. missing_bundle: diretório de build ausente nunca é tratado como sucesso,passed
+src/lib/missao11-3-final-hardening.test.ts,"AF-11.4 — Verificação Recursiva Real do Bundle Público, Build/CI e /api/public/health",2. incomplete_bundle: diretório existe sem assets JS/HTML retorna incomplete_bundle,passed
+src/lib/missao11-3-final-hardening.test.ts,"AF-11.4 — Verificação Recursiva Real do Bundle Público, Build/CI e /api/public/health",3. missing_public_config: bundle com JS/HTML mas sem URL/chave pública esperada falha,passed
+src/lib/missao11-3-final-hardening.test.ts,"AF-11.4 — Verificação Recursiva Real do Bundle Público, Build/CI e /api/public/health",4. verified: varredura recursiva em subdiretórios aninhados (.vercel/output/static) comprova config pública,passed
+src/lib/missao11-3-final-hardening.test.ts,"AF-11.4 — Verificação Recursiva Real do Bundle Público, Build/CI e /api/public/health",5. secret_leaked: detecta vazamento de segredo server-side sem jamais imprimir o valor do segredo,passed
+src/lib/missao11-3-final-hardening.test.ts,"AF-11.4 — Verificação Recursiva Real do Bundle Público, Build/CI e /api/public/health",6. falsos positivos: textos comuns de UI contendo 'secret' ou 'token' NÃO disparam secret_leaked,passed
+src/lib/missao11-3-final-hardening.test.ts,"AF-11.4 — Verificação Recursiva Real do Bundle Público, Build/CI e /api/public/health","7. integração real: /api/public/health, CLI verify-frontend-bundle.mjs, package.json e CI",passed
+src/lib/missao11-3-final-hardening.test.ts,AF-11.5 — Validação Honesta e Rejeição de Segredos Fracos em CRON_SECRET,"1. rejeita valores ausentes, vazios, curtos (< 32 bytes) ou com espaços",passed
+src/lib/missao11-3-final-hardening.test.ts,AF-11.5 — Validação Honesta e Rejeição de Segredos Fracos em CRON_SECRET,2. rejeita o valor de exemplo do .env.example e placeholders conhecidos,passed
+src/lib/missao11-3-final-hardening.test.ts,AF-11.5 — Validação Honesta e Rejeição de Segredos Fracos em CRON_SECRET,3. rejeita sequências previsíveis e padrões repetitivos mesmo com >= 32 bytes,passed
+src/lib/missao11-3-final-hardening.test.ts,AF-11.5 — Validação Honesta e Rejeição de Segredos Fracos em CRON_SECRET,4. aceita segredo gerado por CSPRNG (32 bytes hex) e autentica Bearer e x-cron-secret,passed
+src/lib/missao11-3-final-hardening.test.ts,AF-11.5 — Validação Honesta e Rejeição de Segredos Fracos em CRON_SECRET,5. suporta rotação segura com CRON_SECRET_PREVIOUS e ignora PREVIOUS fraco,passed
+src/lib/missao11-3-final-hardening.test.ts,AF-11.8 — Limpeza Segura e Verificada de Empresa Excedente (company.server.ts),"1. exclui empresa perdedora quando 0 profiles, 0 customers e 0 orders estão vinculados",passed
+src/lib/missao11-3-final-hardening.test.ts,AF-11.8 — Limpeza Segura e Verificada de Empresa Excedente (company.server.ts),2. JAMAIS exclui empresa vinculada a outro usuário em profiles,passed
+src/lib/missao11-3-final-hardening.test.ts,AF-11.8 — Limpeza Segura e Verificada de Empresa Excedente (company.server.ts),3. JAMAIS exclui empresa que possui registros em customers,passed
+src/lib/missao11-3-final-hardening.test.ts,AF-11.8 — Limpeza Segura e Verificada de Empresa Excedente (company.server.ts),4. JAMAIS exclui empresa que possui registros em orders,passed
+src/lib/missao11-3-final-hardening.test.ts,AF-11.8 — Limpeza Segura e Verificada de Empresa Excedente (company.server.ts),5. detecta e retorna erro explícito quando companies.delete() falha,passed
+src/lib/missao11-3-final-hardening.test.ts,AF-11.8 — Limpeza Segura e Verificada de Empresa Excedente (company.server.ts),6. aborta exclusão se consulta de verificação (profiles/customers/orders) falhar,passed
+src/lib/missao11-3-final-hardening.test.ts,AF-11.8 — Limpeza Segura e Verificada de Empresa Excedente (company.server.ts),7. executeSetupCompany sob corrida concorrente NUNCA oculta falha de delete como sucesso completo,passed
+src/lib/missao11-af01-af04.test.ts,AF-01 — Provisionamento idempotente e reparável da marmitaria (executeSetupCompany),"01. Usuário novo cria empresa, perfil, role admin e permissão financeira sem duplicar",passed
+src/lib/missao11-af01-af04.test.ts,AF-01 — Provisionamento idempotente e reparável da marmitaria (executeSetupCompany),02. Usuário com perfil existente e empresa ausente (órfão) cria empresa e repara vínculo sem duplicar perfil,passed
+src/lib/missao11-af01-af04.test.ts,AF-01 — Provisionamento idempotente e reparável da marmitaria (executeSetupCompany),03. Usuário com empresa existente e função administrativa ausente repara apenas user_roles,passed
+src/lib/missao11-af01-af04.test.ts,AF-01 — Provisionamento idempotente e reparável da marmitaria (executeSetupCompany),04. Usuário com permissões financeiras ausentes repara apenas financial_permissions sem duplicar empresa/role,passed
+src/lib/missao11-af01-af04.test.ts,AF-01 — Provisionamento idempotente e reparável da marmitaria (executeSetupCompany),05 & 06. Usuário completamente provisionado + duas chamadas consecutivas não sobrescrevem dados nem duplicam registros,passed
+src/lib/missao11-af01-af04.test.ts,AF-01 — Provisionamento idempotente e reparável da marmitaria (executeSetupCompany),07 & 08. Falha simulada em cada operação PostgreSQL seguida de nova tentativa repara completamente sem duplicação,passed
+src/lib/missao11-af01-af04.test.ts,AF-01 — Provisionamento idempotente e reparável da marmitaria (executeSetupCompany),09. Tentativa de assumir empresa de outro usuário via payload malicioso (companyId/userId) é bloqueada,passed
+src/lib/missao11-af01-af04.test.ts,AF-02 — Controle de execução estrito de scripts/bootstrap-lockfile-and-validate.sh,01. Bloqueia Node abaixo da versão mínima (v18.20.4) com exit code != 0,passed
+src/lib/missao11-af01-af04.test.ts,AF-02 — Controle de execução estrito de scripts/bootstrap-lockfile-and-validate.sh,02. Bloqueia quando npm está indisponível com exit code 127,passed
+src/lib/missao11-af01-af04.test.ts,AF-02 — Controle de execução estrito de scripts/bootstrap-lockfile-and-validate.sh,"03 a 07. Interrompe imediatamente e preserva exit code em falhas de lockfile, npm ci, typecheck, test e build",passed
+src/lib/missao11-af01-af04.test.ts,AF-02 — Controle de execução estrito de scripts/bootstrap-lockfile-and-validate.sh,08. Execução completa bem-sucedida retorna exit code 0 e gera relatório,passed
+src/lib/missao11-af01-af04.test.ts,AF-03 & AF-04 — Health Check com frontendConfig real e estados explícitos do Supabase Auth,"AF-03: detecta URL pública ausente, chave pública ausente, URL inválida, placeholder e configuração pública válida",passed
+src/lib/missao11-af01-af04.test.ts,AF-03 & AF-04 — Health Check com frontendConfig real e estados explícitos do Supabase Auth,AF-03: servidor válido com frontend inválido retorna frontendConfig='misconfigured' e HTTP 503 sem vazar segredos,passed
+src/lib/missao11-af01-af04.test.ts,AF-03 & AF-04 — Health Check com frontendConfig real e estados explícitos do Supabase Auth,AF-03: frontend válido com PostgreSQL indisponível e service_role ausente,passed
+src/lib/missao11-af01-af04.test.ts,AF-03 & AF-04 — Health Check com frontendConfig real e estados explícitos do Supabase Auth,"AF-04: probeSupabaseAuthHealth diferencia SUPABASE_AUTH_REACHABLE, SUPABASE_AUTH_UNREACHABLE e SUPABASE_AUTH_INVALID_CONFIG (401/403/chave inválida)",passed
+src/lib/missao11-af01-af04.test.ts,AF-03 & AF-04 — Health Check com frontendConfig real e estados explícitos do Supabase Auth,"AF-04: verifyRemoteSupabaseSession e extractBearerTokenFromHeaders diferenciam TOKEN_MISSING, TOKEN_INVALID, TOKEN_EXPIRED, USER_BANNED e sanitização de logs",passed
+src/lib/missao12-whatsapp-receptor.test.ts,Missão 12 — WhatsApp Receptor Inteligente + Integração com Dashboard,"QR envia ao Gemini somente o contexto anterior da mesma empresa, instância e conversa",passed
+src/lib/missao12-whatsapp-receptor.test.ts,Missão 12 — WhatsApp Receptor Inteligente + Integração com Dashboard,liga o complemento de quantidade ao pedido iniciado em outra mensagem,passed
+src/lib/missao12-whatsapp-receptor.test.ts,Missão 12 — WhatsApp Receptor Inteligente + Integração com Dashboard,1 & 2. Recebe mensagem pelo webhook Meta (texto e áudio) e identifica corretamente a empresa,passed
+src/lib/missao12-whatsapp-receptor.test.ts,Missão 12 — WhatsApp Receptor Inteligente + Integração com Dashboard,"3, 4, 5 & 12. Interpreta pelo Gemini com cardápio real, cria pedido preservando regras financeiras OK/OKK",passed
+src/lib/missao12-whatsapp-receptor.test.ts,Missão 12 — WhatsApp Receptor Inteligente + Integração com Dashboard,6. Atualização automática do dashboard invalida todas as queries operacionais e possui intervalo de polling,passed
+src/lib/missao12-whatsapp-receptor.test.ts,Missão 12 — WhatsApp Receptor Inteligente + Integração com Dashboard,7. Previne duplicidade de pedidos para a mesma mensagem (idempotência por message_uid),passed
+src/lib/missao12-whatsapp-receptor.test.ts,Missão 12 — WhatsApp Receptor Inteligente + Integração com Dashboard,8. Encaminha para revisão mensagens ambíguas ou com produtos não cadastrados no cardápio,passed
+src/lib/missao12-whatsapp-receptor.test.ts,Missão 12 — WhatsApp Receptor Inteligente + Integração com Dashboard,9. Falha do Gemini salva mensagem em estado 'erro' para reprocessamento na fila,passed
+src/lib/missao12-whatsapp-receptor.test.ts,Missão 12 — WhatsApp Receptor Inteligente + Integração com Dashboard,10. Garante isolamento total entre restaurantes (cardápio da Empresa A não vaza para Empresa B),passed
+src/lib/missao12-whatsapp-receptor.test.ts,Missão 12 — WhatsApp Receptor Inteligente + Integração com Dashboard,11. Bloqueia qualquer tentativa de envio de mensagem de saída (WhatsApp somente-entrada) e separa mensagens da loja das entradas de clientes,passed
+src/lib/pre-production-hardening.test.ts,Hardening Pré-Produção — 1. Gatilho Financeiro (Constraint Trigger + Transação + Rollback),usa sintaxe padrão PostgreSQL SET CONSTRAINTS e CREATE CONSTRAINT TRIGGER sem UPDATE OF,passed
+src/lib/pre-production-hardening.test.ts,Hardening Pré-Produção — 1. Gatilho Financeiro (Constraint Trigger + Transação + Rollback),recarrega a linha consolidada (SELECT * INTO current_ord) no constraint trigger e impede remoção de financial_last_audit_id,passed
+src/lib/pre-production-hardening.test.ts,Hardening Pré-Produção — 1. Gatilho Financeiro (Constraint Trigger + Transação + Rollback),"revoga INSERT, UPDATE e DELETE diretos em orders, payments e financial_events e restringe financial_classify_by_echo a service_role",passed
+src/lib/pre-production-hardening.test.ts,Hardening Pré-Produção — 1. Gatilho Financeiro (Constraint Trigger + Transação + Rollback),"alinha os nomes e tipos dos parâmetros RPC entre SQL (0011) e TypeScript (pedidos.tsx, whatsapp.tsx, interpret.server.ts, whatsapp-webhook.server.ts)",passed
+src/lib/pre-production-hardening.test.ts,Hardening Pré-Produção — 1. Gatilho Financeiro (Constraint Trigger + Transação + Rollback),"simula a sequência transacional completa: criação pendente, bloqueio com rollback sem auditoria e commit com SET CONSTRAINTS",passed
+src/lib/pre-production-hardening.test.ts,Hardening Pré-Produção — 2. Pagamentos: Controle Persistente de Tentativas e Reconciliação,inclui already_completed em begin_payment_attempt e can_release_new_key: true quando succeeded em reconcile_payment_attempt,passed
+src/lib/pre-production-hardening.test.ts,Hardening Pré-Produção — 2. Pagamentos: Controle Persistente de Tentativas e Reconciliação,implementa controle persistente de tentativas onde found:false NÃO libera nova chave até cancelamento explícito,passed
+src/lib/pre-production-hardening.test.ts,Hardening Pré-Produção — 3. Fila Durável do WhatsApp e Proteção de Estados,persiste mensagens com status 'aguardando' em enqueueMetaMessages sem chamar a API Gemini e nunca reprocessa 'revisar' ou 'registrado',passed
+src/lib/pre-production-hardening.test.ts,Hardening Pré-Produção — 3. Fila Durável do WhatsApp e Proteção de Estados,"impede reprocessamento automático de mensagens em 'revisar', 'registrado' ou 'ignorado' no worker e em processIncomingMessage",passed
+src/lib/pre-production-hardening.test.ts,Hardening Pré-Produção — 4. Backup Coordenado (pg_export_snapshot) e Restore Drill,mantém a transação exportadora aberta via FIFO coprocess com regex de SNAPSHOT_ID em backup-database.sh e valida Auth + pgcrypto em verify-restore-drill.sh,passed
+src/lib/pre-production-hardening.test.ts,Hardening Pré-Produção — 5 & 6. Normalização/Unicidade de Telefones e Índices de Desempenho,normaliza variações de telefone para a mesma chave canônica e aplica lock + índices de desempenho na migração 0011,passed
+src/lib/pre-production-hardening.test.ts,Hardening Pré-Produção — 7. Adequação à LGPD (Anonimização Irreversível vs. Pseudonimização),usa sequência sintética irreversível (lgpd_anon_seq) em customers e whatsapp_messages e limpa todos os 12 campos PII preservando totais financeiros,passed
+src/lib/pre-production-hardening.test.ts,"Hardening Pré-Produção — 8. Monitoramento, Healthcheck e Alertas Operacionais",valida CRON_SECRET com comparação em tempo constante em authenticateCronRequest,passed
+src/lib/pre-production-hardening.test.ts,"Hardening Pré-Produção — 8. Monitoramento, Healthcheck e Alertas Operacionais",aplica deduplicação por cooldown em emitOperationalAlert e detecta fila degradada em inspectOperationalQueueHealth,passed
+src/lib/qr-chronology.test.ts,,eco QR com origem anterior,passed
+src/lib/qr-chronology.test.ts,,eco QR com nenhuma origem anterior da sessão,passed
+src/lib/qr-chronology.test.ts,,eco QR com origem de outro pedido,passed
+src/lib/qr-chronology.test.ts,,eco QR com eco no mesmo segundo,passed
+src/lib/qr-chronology.test.ts,,eco QR com dois eventos empatados,passed
+src/lib/qr-flow.test.ts,Missão 12.1 — ponte QR,guarda o cardápio uma vez e encaminha a resposta do mesmo cliente à fila,passed
+src/lib/qr-flow.test.ts,Missão 12.1 — ponte QR,encaminha OK manual à confirmação financeira e separa o mesmo texto do cliente,passed
+src/lib/qr-flow.test.ts,Missão 12.1 — ponte QR,encaminha OKK manual à confirmação financeira e separa o mesmo texto do cliente,passed
+src/lib/qr-flow.test.ts,Missão 12.1 — ponte QR,"trata frases, citações e encaminhamentos como contexto",passed
+src/lib/qr-flow.test.ts,Missão 12.1 — ponte QR,rejeita chave da outra instância e sessão desativada,passed
+src/lib/qr-flow.test.ts,Missão 12.1 — ponte QR,"descarta grupos, status, identificadores sem telefone e notificações",passed
+src/lib/qr-flow.test.ts,Missão 12.1 — ponte QR,solicita nova entrega quando a fila falha,passed
+src/lib/qr-flow.test.ts,Missão 12.1 — ponte QR,"segrega leituras, QR, controle e filas simultâneas de A e B",passed
+src/lib/qr-flow.test.ts,Missão 12.1 — ponte QR,"não devolve QR, segredo ou conexão confirmada ao falhar o provedor",passed
+src/lib/qr-flow.test.ts,Missão 12.1 — ponte QR,"cria, atualiza QR, verifica número, desconecta e reconecta com nova credencial",passed
+src/lib/vercel-supabase-auth.test.ts,Argon 4 — Missão 7: Testes Obrigatórios de Conexão Vercel + Supabase,01. Supabase indisponível: probeSupabaseAuthHealth e verifyRemoteSupabaseSession tratam falha de rede,passed
+src/lib/vercel-supabase-auth.test.ts,Argon 4 — Missão 7: Testes Obrigatórios de Conexão Vercel + Supabase,"02. URL inválida: rejeita URL malformada, protocolo inválido e placeholder em client.ts e client.server.ts",passed
+src/lib/vercel-supabase-auth.test.ts,Argon 4 — Missão 7: Testes Obrigatórios de Conexão Vercel + Supabase,03. Chave ausente ou chave pública indevida em SUPABASE_SERVICE_ROLE_KEY,passed
+src/lib/vercel-supabase-auth.test.ts,Argon 4 — Missão 7: Testes Obrigatórios de Conexão Vercel + Supabase,04. Token ausente: extractBearerTokenFromHeaders bloqueia ausência de headers ou Bearer vazio,passed
+src/lib/vercel-supabase-auth.test.ts,Argon 4 — Missão 7: Testes Obrigatórios de Conexão Vercel + Supabase,05. Token inválido: rejeita JWT malformado e token rejeitado pelo Supabase Auth,passed
+src/lib/vercel-supabase-auth.test.ts,Argon 4 — Missão 7: Testes Obrigatórios de Conexão Vercel + Supabase,06. Token expirado: verifyRemoteSupabaseSession identifica TOKEN_EXPIRED e authErrorMessage orienta novo login,passed
+src/lib/vercel-supabase-auth.test.ts,Argon 4 — Missão 7: Testes Obrigatórios de Conexão Vercel + Supabase,07. Falha de comunicação entre frontend e Server Function + sanitização segura de logs (nunca vaza JWT/senha/chaves),passed
+src/lib/vercel-supabase-auth.test.ts,Argon 4 — Missão 7: Testes Obrigatórios de Conexão Vercel + Supabase,08 & 12. Cadastro com sessão e criação efetiva da empresa (companies + profiles + user_roles + financial_permissions),passed
+src/lib/vercel-supabase-auth.test.ts,Argon 4 — Missão 7: Testes Obrigatórios de Conexão Vercel + Supabase,"09, 10 & 11. Cadastro exigindo confirmação de e-mail, login válido e login inválido",passed
+src/lib/vercel-supabase-auth.test.ts,Argon 4 — Missão 7: Testes Obrigatórios de Conexão Vercel + Supabase,13. Empresa já existente: executeSetupCompany retorna companyId de forma idempotente sem recriar,passed
+src/lib/vercel-supabase-auth.test.ts,Argon 4 — Missão 7: Testes Obrigatórios de Conexão Vercel + Supabase,14. Falha de PostgreSQL: executeSetupCompany propaga POSTGRES_ERROR sem engolir falha,passed
+src/lib/vercel-supabase-auth.test.ts,Argon 4 — Missão 7: Testes Obrigatórios de Conexão Vercel + Supabase,15. Erro 500 no backend e /api/public/health separado (público sem segredos vs. admin protegido),passed
+src/lib/vercel-supabase-auth.test.ts,Argon 4 — Missão 7: Testes Obrigatórios de Conexão Vercel + Supabase,16. Missão 9 — Requisições repetidas e concorrentes em executeSetupCompany coalescem em 1 única criação (sem duplicar empresa),passed
+src/lib/vercel-supabase-auth.test.ts,Argon 4 — Missão 7: Testes Obrigatórios de Conexão Vercel + Supabase,17. Missão 9 — Isolamento multiempresa: operador da Empresa A não consegue alterar cliente da Empresa B,passed
+src/lib/vercel-supabase-auth.test.ts,Argon 4 — Missão 7: Testes Obrigatórios de Conexão Vercel + Supabase,18. Missão 9 — Proteção de endpoints administrativos (/api/internal/whatsapp/drain-queue 401 sem segredo e /api/public/health admin sem vazar segredos),passed
+src/lib/whatsapp-receiver-policy.test.ts,,"impede endpoints de envio e SDKs de emissão nas rotas, serviços e filas do Marmita Connect",passed

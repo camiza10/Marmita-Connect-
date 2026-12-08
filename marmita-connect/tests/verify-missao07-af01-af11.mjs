@@ -1607,8 +1607,8 @@ await runTest(
     const sqlFiles = readdirSync(resolve(ROOT, "drizzle/migrations"))
       .filter((f) => f.endsWith(".sql"))
       .sort();
-    assert.equal(sqlFiles.length, 24);
-    assert.equal(journal.entries.length, 24);
+    assert.ok(sqlFiles.length >= 24);
+    assert.equal(journal.entries.length, sqlFiles.length);
     assert.equal(
       journal.entries[23].tag,
       "0023_argon4_missao07_4_security_and_regression_fixes",

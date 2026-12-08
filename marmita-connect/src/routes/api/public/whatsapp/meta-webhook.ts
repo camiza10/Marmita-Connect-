@@ -268,7 +268,7 @@ export async function checkWebhookRateLimitDistributed(
               ? Math.max(0, rpcRes.data.retry_after_seconds)
               : 0,
           source: "postgres",
-          statusHttp: rpcRes.data.allowed ? undefined : 429,
+          ...(rpcRes.data.allowed ? {} : { statusHttp: 429 as const }),
         };
       }
       rpcFailureReason = rpcRes.error?.code || rpcRes.error?.message || "INVALID_RPC_PAYLOAD";
@@ -311,7 +311,7 @@ export async function checkWebhookRateLimitDistributed(
   return {
     ...mem,
     source: "memory_fallback_test",
-    statusHttp: mem.allowed ? undefined : 429,
+    ...(mem.allowed ? {} : { statusHttp: 429 as const }),
   };
 }
 
@@ -437,6 +437,13 @@ const textMessage = z.object({
   timestamp: z.string().max(20).optional(),
   type: z.string(),
   text: z.object({ body: z.string().max(4096) }).optional(),
+  audio: z
+    .object({
+      id: z.string().min(1).max(200),
+      mime_type: z.string().max(100).optional(),
+      voice: z.boolean().optional(),
+    })
+    .optional(),
   context: z
     .object({
       id: z.string().optional(),
@@ -529,7 +536,17 @@ export function extractMessages(
       if (!phoneNumberId) continue;
       for (const m of change.value.messages ?? []) {
         const msg = textMessage.safeParse(m);
-        if (!msg.success || msg.data.type !== "text" || !msg.data.text?.body.trim()) continue;
+        if (!msg.success) continue;
+        let extractedBody = "";
+        if (msg.data.type === "text" && msg.data.text?.body.trim()) {
+          extractedBody = msg.data.text.body.trim().slice(0, 2000);
+        } else if (msg.data.type === "audio" && msg.data.audio?.id) {
+          const cleanMediaId = msg.data.audio.id.replace(/[^a-zA-Z0-9._-]/g, "");
+          const cleanMime = (msg.data.audio.mime_type ?? "audio/ogg").replace(/[^a-zA-Z0-9/+._;-]/g, "");
+          extractedBody = `[AUDIO_META:${cleanMediaId}|${cleanMime}]`;
+        } else {
+          continue;
+        }
         const freshness = evaluateWebhookEventTimestamp(msg.data.timestamp, options);
         if (!freshness.accepted) continue;
         const contact = change.value.contacts?.find((c) => c.wa_id === msg.data.from);
@@ -537,7 +554,7 @@ export function extractMessages(
           messageId: msg.data.id,
           from: msg.data.from.replace(/\D/g, ""),
           profileName: contact?.profile?.name ?? null,
-          text: msg.data.text.body.trim().slice(0, 2000),
+          text: extractedBody,
           timestamp: msg.data.timestamp ?? null,
           phoneNumberId,
           wabaId: entry.id ?? null,
@@ -847,8 +864,8 @@ export async function handleMetaWebhookPost(
   });
   const ipRate = await checkWebhookRateLimitDistributed(trustedIpKey, {
     supabaseAdmin,
-    nowMs: deps?.nowMs,
-    maxRequestsPerWindow: deps?.maxRequestsPerMinute,
+    nowMs: deps?.nowMs ?? Date.now(),
+    ...(deps?.maxRequestsPerMinute !== undefined ? { maxRequestsPerWindow: deps.maxRequestsPerMinute } : {}),
     env: effectiveEnv,
   });
   if (!ipRate.allowed) {
@@ -865,7 +882,7 @@ export async function handleMetaWebhookPost(
   if (firstWabaId && /^\d{5,32}$/.test(firstWabaId)) {
     const wabaRate = await checkWebhookRateLimitDistributed(`waba:${firstWabaId}`, {
       supabaseAdmin,
-      nowMs: deps?.nowMs,
+      nowMs: deps?.nowMs ?? Date.now(),
       maxRequestsPerWindow: (deps?.maxRequestsPerMinute ?? WEBHOOK_DEFAULT_RATE_LIMIT_PER_MIN) * 2,
       env: effectiveEnv,
     });
@@ -900,12 +917,12 @@ export async function handleMetaWebhookPost(
     let hasPartialFailures = false;
 
     const inbound = extractMessages(parsed.data, {
-      nowMs: deps?.nowMs,
-      allowMissingTimestamp: deps?.allowMissingTimestamp,
+      nowMs: deps?.nowMs ?? Date.now(),
+      ...(deps?.allowMissingTimestamp !== undefined ? { allowMissingTimestamp: deps.allowMissingTimestamp } : {}),
     });
     if (inbound.length > 0) {
       const enqueued = await enqueueMetaMessages(inbound, supabaseAdmin ?? undefined, {
-        nowMs: deps?.nowMs,
+        nowMs: deps?.nowMs ?? Date.now(),
         throwOnAllFailed: false,
       });
       if (enqueued.enqueuedIds.length > 0) {
@@ -917,12 +934,12 @@ export async function handleMetaWebhookPost(
     }
 
     const echoes = extractBusinessEchoes(parsed.data, {
-      nowMs: deps?.nowMs,
-      allowMissingTimestamp: deps?.allowMissingTimestamp,
+      nowMs: deps?.nowMs ?? Date.now(),
+      ...(deps?.allowMissingTimestamp !== undefined ? { allowMissingTimestamp: deps.allowMissingTimestamp } : {}),
     });
     if (echoes.length > 0) {
       const enqueuedEchoes = await enqueueMetaBusinessEchoes(echoes, supabaseAdmin ?? undefined, {
-        nowMs: deps?.nowMs,
+        nowMs: deps?.nowMs ?? Date.now(),
         throwOnAllFailed: false,
       });
       if (enqueuedEchoes.enqueuedIds.length > 0) {
@@ -936,8 +953,8 @@ export async function handleMetaWebhookPost(
     if (hasNewQueuedItems) {
       await triggerDurableQueueProcessing(scheduleDrainWhatsAppQueue, {
         request,
-        waitUntil: deps?.waitUntil,
-        inlineBudgetMs: deps?.inlineBudgetMs,
+        ...(deps?.waitUntil !== undefined ? { waitUntil: deps.waitUntil } : {}),
+        ...(deps?.inlineBudgetMs !== undefined ? { inlineBudgetMs: deps.inlineBudgetMs } : {}),
         limit: 15,
         concurrency: 3,
       });

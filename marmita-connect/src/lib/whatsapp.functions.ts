@@ -3,8 +3,15 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const schema = z.object({
-  phoneNumberId: z.string().trim().regex(/^\d{5,32}$/),
-  wabaId: z.string().trim().regex(/^\d{5,32}$/),
+  phoneNumberId: z.string().trim().min(3).max(64),
+  wabaId: z.string().trim().max(64).optional().default(""),
+  connectionMode: z
+    .enum(["cloud_api", "cloud_coexistence", "qr_bridge_inbound"])
+    .optional()
+    .default("cloud_api"),
+  coexistenceEnabled: z.boolean().optional().default(false),
+  providerInstanceId: z.string().trim().max(80).optional().default(""),
+  displayPhoneNumber: z.string().trim().max(30).optional().default(""),
 });
 
 export type { WhatsAppAuthContext } from "./whatsapp.server";
@@ -23,3 +30,8 @@ export const disconnectWhatsAppNumber = createServerFn({ method: "POST" })
     const { executeDisconnectWhatsAppNumber } = await import("./whatsapp.server");
     return executeDisconnectWhatsAppNumber(context);
   });
+
+export const manageQrConnection = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((value: unknown) => z.enum(["connect", "refresh", "status", "disconnect"]).parse(value))
+  .handler(async ({data, context}) => (await import("./evolution.server")).manageQr(context, data));

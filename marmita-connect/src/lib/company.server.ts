@@ -793,7 +793,7 @@ export async function executeRetryPendingMessages(
   const workerId = `manual-retry:${userId}:${randomUUID()}`;
   const result = await drainWhatsAppQueue({
     companyId,
-    messageId: data.messageId,
+    ...(data.messageId ? { messageId: data.messageId } : {}),
     limit: 25,
     concurrency: 3,
     workerId,

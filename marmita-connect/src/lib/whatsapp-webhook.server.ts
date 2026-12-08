@@ -258,8 +258,8 @@ export async function releaseWhatsAppMessageLockSafe(
     lastError?: string | null;
     nextRetryAt?: string | null;
     leaseGeneration?: number | string | null;
-    orderId?: string | null;
-    parsed?: Record<string, unknown> | null;
+    orderId?: string | null | undefined;
+    parsed?: Record<string, unknown> | null | undefined;
   },
 ): Promise<boolean> {
   const validStatuses = new Set(["aguardando", "registrado", "revisar", "ignorado", "erro"]);
@@ -1248,12 +1248,12 @@ export async function drainWhatsAppQueue(options?: {
     }
 
     let leaseLost = false;
-    let heartbeatInFlight: Promise<boolean> | null = null;
+    const heartbeat: { pending: Promise<boolean> | null } = { pending: null };
 
     const triggerHeartbeat = (): Promise<boolean> => {
       if (leaseLost) return Promise.resolve(false);
-      if (heartbeatInFlight) return heartbeatInFlight;
-      heartbeatInFlight = renewWhatsAppMessageLockSafe(
+      if (heartbeat.pending) return heartbeat.pending;
+      heartbeat.pending = renewWhatsAppMessageLockSafe(
         supabaseAdmin,
         row.id,
         workerId,
@@ -1272,9 +1272,9 @@ export async function drainWhatsAppQueue(options?: {
           return false;
         })
         .finally(() => {
-          heartbeatInFlight = null;
+          heartbeat.pending = null;
         });
-      return heartbeatInFlight;
+      return heartbeat.pending;
     };
 
     const renewTimer = setInterval(() => {
@@ -1318,8 +1318,8 @@ export async function drainWhatsAppQueue(options?: {
           return;
         }
 
-        if (heartbeatInFlight) {
-          await heartbeatInFlight;
+        if (heartbeat.pending) {
+          await heartbeat.pending;
         }
         if (leaseLost || !hasActiveInProcessMessageLock(row.id, workerId, rowLeaseGen)) {
           return;
@@ -1335,13 +1335,13 @@ export async function drainWhatsAppQueue(options?: {
             messageId: row.id,
             workerId,
             leaseGeneration: rowLeaseGen,
-            waitForHeartbeat: async () => (heartbeatInFlight ? await heartbeatInFlight : !leaseLost),
+            waitForHeartbeat: async () => (heartbeat.pending ? await heartbeat.pending : !leaseLost),
             isLeaseLost: () => leaseLost,
           },
         );
 
-        if (heartbeatInFlight) {
-          await heartbeatInFlight;
+        if (heartbeat.pending) {
+          await heartbeat.pending;
         }
         if (
           (echoRes as { leaseLost?: boolean })?.leaseLost ||
@@ -1440,7 +1440,7 @@ export async function drainWhatsAppQueue(options?: {
         const finalEchoStatus =
           resOutcome === "classified" || resOutcome === "duplicate"
             ? "registrado"
-            : isMultipleEligible
+            : isMultipleEligible || resReason === "CONTEXTO_QR_AMBIGUO"
               ? "revisar"
               : "ignorado";
 
@@ -1490,8 +1490,8 @@ export async function drainWhatsAppQueue(options?: {
         return;
       }
 
-      if (heartbeatInFlight) {
-        await heartbeatInFlight;
+      if (heartbeat.pending) {
+        await heartbeat.pending;
       }
       if (leaseLost || !hasActiveInProcessMessageLock(row.id, workerId, rowLeaseGen)) {
         return;
@@ -1518,8 +1518,8 @@ export async function drainWhatsAppQueue(options?: {
         },
       );
 
-      if (heartbeatInFlight) {
-        await heartbeatInFlight;
+      if (heartbeat.pending) {
+        await heartbeat.pending;
       }
       if (
         (incomingRes as { leaseLost?: boolean })?.leaseLost ||
@@ -1564,8 +1564,8 @@ export async function drainWhatsAppQueue(options?: {
       const rawErrMsg = err instanceof Error ? err.message : String(err);
       const safeErrMsg = sanitizeFreeTextForOperationalLog(rawErrMsg);
 
-      if (heartbeatInFlight) {
-        await heartbeatInFlight.catch(() => false);
+      if (heartbeat.pending) {
+        await heartbeat.pending.catch(() => false);
       }
 
       if (
@@ -1894,7 +1894,7 @@ export async function processVerifiedBusinessEcho(
   );
 
   if (
-    eligibleToday.length === 0 &&
+    (eligibleToday.length === 0 || echo.phoneNumberId.startsWith("qr:")) &&
     !loadedContext.processedEventIds.includes(eventId) &&
     (await hasInflightCustomerOrderMessage(supabase, companyId, targetKey))
   ) {
@@ -1932,6 +1932,21 @@ export async function processVerifiedBusinessEcho(
             );
           }
 
+          // Um eco QR atrasado precisa apontar para o pedido criado pela conversa daquela sessão.
+          // Mensagens do mesmo segundo não têm ordenação suficiente para confirmar pagamento.
+          if (echo.phoneNumberId.startsWith("qr:") && decision.acao_financeira === "SOLICITAR_CLASSIFICACAO") {
+            const origin = await supabase.from("whatsapp_messages").select("order_id, received_at")
+              .eq("company_id", companyId).eq("phone_number_id", echo.phoneNumberId)
+              .eq("phone", targetKey).eq("direction", "inbound").lte("received_at", receivedAt)
+              .order("received_at", { ascending:false }).limit(2);
+            if (origin.error) throw new Error("Falha ao verificar a origem do pedido QR.");
+            const [last, prior] = origin.data ?? [];
+            if (!last?.received_at || !decision.pedido_id || last.order_id !== decision.pedido_id ||
+                Date.parse(last.received_at) >= receivedDate.getTime() ||
+                last.received_at === prior?.received_at) {
+              return {outcome:"blocked",reason:"CONTEXTO_QR_AMBIGUO",order_id:null,state:null,total:null,audit_id:null};
+            }
+          }
           const rpcArgs: Record<string, unknown> = {
             _company_id: companyId,
             _customer_id: customer.id,

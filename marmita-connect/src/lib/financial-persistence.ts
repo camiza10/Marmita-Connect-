@@ -4,7 +4,7 @@ export type FinancialRequest = { orderId: string; eventId: string; command: "OK"
 export type FinancialCommit = {
   outcome: "classified" | "blocked" | "duplicate" | "conflict";
   reason: string;
-  order_id: string;
+  order_id: string | null;
   state: "aguardando_classificacao" | "pago" | "fiado" | null;
   total: number | null;
   audit_id: string | null;

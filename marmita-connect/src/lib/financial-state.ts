@@ -10,12 +10,12 @@ export type BalanceOrder = FinancialFields & {
   customer_id: string;
   delivery_status: string;
   paid: boolean;
-  settled_by_payment?: boolean;
+  settled_by_payment?: boolean | null;
   total: number | string;
   qty_g?: number | null;
   qty_m?: number | null;
   qty_p?: number | null;
-  quantity?: number;
+  quantity?: number | null;
   order_date?: string;
 };
 
