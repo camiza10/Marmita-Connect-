@@ -5,11 +5,25 @@ import {
   BarChart,
   Bar,
   XAxis,
+  YAxis,
   Tooltip,
   Cell,
   CartesianGrid,
 } from "recharts";
-import { MessageCircle, Clock, CheckCircle2, Wallet } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowRight,
+  CalendarDays,
+  ChartNoAxesColumnIncreasing,
+  CircleDollarSign,
+  Clock3,
+  MessageCircle,
+  ReceiptText,
+  Soup,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import styles from "@/components/Dashboard.module.css";
 import {
   useCompany,
   useDashboardData,
@@ -24,8 +38,6 @@ import {
 import {
   brl,
   isoDay,
-  startOfWeekISO,
-  startOfMonthISO,
   deliveryLabel,
   cycleLabel,
   shortDate,
@@ -35,14 +47,16 @@ import {
 export const Route = createFileRoute("/_authenticated/painel")({
   head: () => ({
     meta: [
-      { title: "Painel · Verde&Mesa" },
+      { title: "Painel · Marmita Connect" },
       {
         name: "description",
-        content:
-          "Indicadores gerais, vendas pagas (OK), vendas fiadas (OKK) e pedidos aguardando confirmação.",
+        content: "Resumo de vendas, recebimentos e pedidos da marmitaria.",
       },
-      { property: "og:title", content: "Painel · Verde&Mesa" },
-      { property: "og:description", content: "Resumo financeiro diário da sua marmitaria." },
+      { property: "og:title", content: "Painel · Marmita Connect" },
+      {
+        property: "og:description",
+        content: "Resumo financeiro diário da sua marmitaria.",
+      },
     ],
   }),
   component: Painel,
@@ -62,8 +76,6 @@ function Painel() {
   } = useDashboardData(company?.id);
 
   const today = isoDay();
-  const week = startOfWeekISO();
-  const month = startOfMonthISO();
 
   const active = useMemo(
     () => orders.filter((o) => o.delivery_status !== "cancelado"),
@@ -89,7 +101,12 @@ function Painel() {
   }, [authoritativeBalances]);
 
   const summary = useMemo(() => {
-    const base = computeDashboardSummary(todayOrders, active, todayPayments, todayPayments);
+    const base = computeDashboardSummary(
+      todayOrders,
+      active,
+      todayPayments,
+      todayPayments,
+    );
     if (authoritativeBalances) {
       return reconcileDashboardSummaryWithBalances(
         base,
@@ -102,15 +119,6 @@ function Painel() {
     }
     return reconcileDashboardSummaryWithBalances(base, openTotal);
   }, [todayOrders, active, todayPayments, authoritativeBalances, balances]);
-
-  const weekConfirmed = useMemo(
-    () => confirmedActive.filter((o) => o.order_date >= week),
-    [confirmedActive, week],
-  );
-  const monthConfirmed = useMemo(
-    () => confirmedActive.filter((o) => o.order_date >= month),
-    [confirmedActive, month],
-  );
 
   const debtors = pendingCustomers
     .map((c) => ({ customer: c, balance: balances.get(c.id) ?? 0 }))
@@ -129,167 +137,123 @@ function Painel() {
     }));
   }, [confirmedActive, today]);
 
+  const dateLabel = new Intl.DateTimeFormat("pt-BR", {
+    day: "numeric",
+    month: "short",
+    timeZone: "America/Sao_Paulo",
+  }).format(new Date());
+
   return (
-    <div className="space-y-5 px-4 pt-5 pb-8">
-      {/* 1. INDICADORES GERAIS */}
-      <section>
-        <div className="flex items-end justify-between">
-          <h1 className="font-display text-xl">Indicadores gerais (hoje)</h1>
-          <span className="text-[11px] text-muted-foreground">
-            {new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "2-digit", month: "short" })
-              .format(new Date())}
+    <div className={styles["dashboard"]}>
+      <section aria-labelledby="resumo-hoje">
+        <div className={styles["sectionHeading"]}>
+          <h1 id="resumo-hoje">Resumo de hoje</h1>
+          <span className={styles["date"]}>
+            <CalendarDays size={15} />
+            {dateLabel}
           </span>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
-          <Kpi
-            label="Pedidos finalizados"
-            value={String(summary.general.finalizedOrdersCount)}
-            hint={`${summary.general.confirmedMealsCount} marmitas confirmadas`}
-          />
-          <Kpi
-            label="Marmitas confirmadas"
-            value={String(summary.general.confirmedMealsCount)}
-            hint={`${summary.paidSales.qtyG + summary.fiadoSales.qtyG} G · ${summary.paidSales.qtyM + summary.fiadoSales.qtyM} M · ${summary.paidSales.qtyP + summary.fiadoSales.qtyP} P`}
-          />
-          <Kpi
-            label="Faturamento classificado"
+        <div className={styles["kpis"]}>
+          <Metric
+            label="Total de vendas"
             value={brl(summary.general.classifiedRevenue)}
-            hint={`Semana: ${brl(sum(weekConfirmed, (o) => Number(o.total)))} · Mês: ${brl(sum(monthConfirmed, (o) => Number(o.total)))}`}
+            icon={ChartNoAxesColumnIncreasing}
+            tone="navy"
           />
-          <Kpi
-            label="Valor efetivamente recebido"
+          <Metric
+            label="Total recebido"
             value={brl(summary.general.cashReceived)}
-            hint="Vendas OK + recebimentos do dia"
+            icon={ArrowDownLeft}
+            tone="green"
           />
-          <Kpi
-            label="Em aberto (Contas a Receber)"
+          <Metric
+            label="A receber"
             value={brl(summary.general.accountsReceivableOpen)}
-            hint={`${debtors.length} clientes no fiado`}
+            icon={Clock3}
+            tone="red"
           />
-          <Kpi
-            label="Aguardando classificação"
-            value={String(summary.general.awaitingOrdersCount)}
-            hint={
-              summary.awaitingOrders.ordersCount > 0
-                ? `${summary.awaitingOrders.totalMeals} marmitas · est. ${brl(summary.awaitingOrders.amount)}`
-                : "Tudo conferido hoje"
-            }
+          <Metric
+            label="Marmitas vendidas"
+            value={String(summary.general.confirmedMealsCount)}
+            icon={Soup}
+            tone="blue"
           />
         </div>
       </section>
 
-      {/* 2. VENDAS PAGAS (OK) & 3. VENDAS FIADAS (OKK) */}
-      <section className="grid gap-3 md:grid-cols-2">
-        <div className="panel p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="size-4 text-good" />
-              <h2 className="font-display text-lg">Vendas pagas (OK)</h2>
-            </div>
-            <span className="rounded-full bg-good/10 px-2.5 py-0.5 text-[11px] font-semibold text-good">
-              {summary.paidSales.ordersCount} pedidos
-            </span>
-          </div>
-          <div className="mt-3 flex items-baseline justify-between border-b border-border pb-3">
-            <span className="text-[12px] text-muted-foreground">Valor efetivamente recebido</span>
-            <span className="font-display text-2xl text-good">{brl(summary.paidSales.amount)}</span>
-          </div>
-          <div className="mt-3 grid grid-cols-4 gap-2 text-center">
-            <SizeBox label="G pagas" value={summary.paidSales.qtyG} />
-            <SizeBox label="M pagas" value={summary.paidSales.qtyM} />
-            <SizeBox label="P pagas" value={summary.paidSales.qtyP} />
-            <SizeBox label="Total pagas" value={summary.paidSales.totalMeals} highlight />
-          </div>
-        </div>
+      <div className={styles["salesGrid"]}>
+        <SalesBlock
+          title="Vendas pagas"
+          amount={summary.paidSales.amount}
+          sizes={summary.paidSales}
+          icon={CircleDollarSign}
+          tone="green"
+        />
+        <SalesBlock
+          title="Vendas fiadas"
+          amount={summary.fiadoSales.pendingAmount}
+          sizes={summary.fiadoSales}
+          icon={Wallet}
+          tone="red"
+        />
+      </div>
 
-        <div className="panel p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Wallet className="size-4 text-accent" />
-              <h2 className="font-display text-lg">Vendas fiadas (OKK)</h2>
-            </div>
-            <span className="rounded-full bg-accent/10 px-2.5 py-0.5 text-[11px] font-semibold text-accent">
-              {summary.fiadoSales.ordersCount} pedidos
-            </span>
-          </div>
-          <div className="mt-3 flex items-baseline justify-between border-b border-border pb-3">
-            <span className="text-[12px] text-muted-foreground">Valor pendente de recebimento</span>
-            <span className="font-display text-2xl text-accent">
-              {brl(summary.fiadoSales.pendingAmount)}
-            </span>
-          </div>
-          <div className="mt-3 grid grid-cols-4 gap-2 text-center">
-            <SizeBox label="G fiadas" value={summary.fiadoSales.qtyG} />
-            <SizeBox label="M fiadas" value={summary.fiadoSales.qtyM} />
-            <SizeBox label="P fiadas" value={summary.fiadoSales.qtyP} />
-            <SizeBox label="Total fiadas" value={summary.fiadoSales.totalMeals} highlight />
-          </div>
-        </div>
-      </section>
-
-      {/* 4. ÁREA SEPARADA: PEDIDOS AGUARDANDO CONFIRMAÇÃO (OK / OKK) */}
-      <section className="panel border-gilt/40 bg-gilt/5 p-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Clock className="size-4 text-gilt" />
-            <h2 className="font-display text-lg">Pedidos aguardando confirmação (OK / OKK)</h2>
-          </div>
-          <Link
-            to="/pedidos"
-            className="rounded-full bg-brand px-3 py-1 text-[11px] font-medium text-brand-foreground"
-          >
-            Conferir pedidos
-          </Link>
-        </div>
-        <p className="mt-1 text-[11px] text-muted-foreground">
-          Estes pedidos ainda não entram em Vendas pagas nem em Contas a Receber até que a marmitaria
-          confirme com OK (pago) ou OKK (fiado).
-        </p>
-        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-          <SizeBox label="Pedidos" value={summary.awaitingOrders.ordersCount} />
-          <SizeBox label="Qtd G" value={summary.awaitingOrders.qtyG} />
-          <SizeBox label="Qtd M" value={summary.awaitingOrders.qtyM} />
-          <SizeBox label="Qtd P" value={summary.awaitingOrders.qtyP} />
-          <div className="rounded-lg bg-card p-2.5 text-center border border-border">
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-              Valor estimado
-            </div>
-            <div className="mt-0.5 font-display text-base text-gilt">
-              {brl(summary.awaitingOrders.amount)}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="panel p-4">
-        <div className="flex items-baseline justify-between">
-          <h2 className="font-display text-lg">Faturamento confirmado dos últimos 7 dias</h2>
-        </div>
-        <div className="mt-3 h-40">
+      <section className={styles["sheet"]} aria-labelledby="vendas-semana">
+        <h2 id="vendas-semana">Vendas dos últimos 7 dias</h2>
+        <div className={styles["chart"]}>
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chart}>
-              <CartesianGrid vertical={false} stroke="var(--color-border)" />
+            <BarChart
+              data={chart}
+              margin={{ top: 8, right: 4, left: 0, bottom: 0 }}
+            >
+              <CartesianGrid
+                vertical={false}
+                stroke="var(--border)"
+                strokeDasharray="3 5"
+              />
               <XAxis
                 dataKey="dia"
                 tickLine={false}
                 axisLine={false}
-                tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
+                tickMargin={8}
+                tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+              />
+              <YAxis
+                width={52}
+                tickCount={4}
+                axisLine={false}
+                tickLine={false}
+                tickFormatter={(v: number) =>
+                  v.toLocaleString("pt-BR", {
+                    notation: "compact",
+                    style: "currency",
+                    currency: "BRL",
+                    maximumFractionDigits: 1,
+                  })
+                }
+                tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
               />
               <Tooltip
-                cursor={{ fill: "var(--color-muted)" }}
-                formatter={(v: number) => brl(Number(v))}
+                cursor={{ fill: "var(--muted)" }}
+                formatter={(v: number) => [brl(Number(v)), "Vendas"]}
                 contentStyle={{
-                  background: "var(--color-card)",
-                  border: "1px solid var(--color-border)",
+                  background: "var(--card)",
+                  color: "var(--foreground)",
+                  border: "1px solid var(--border)",
                   borderRadius: 8,
                   fontSize: 12,
                 }}
               />
-              <Bar dataKey="valor" radius={[6, 6, 0, 0]}>
+              <Bar
+                dataKey="valor"
+                maxBarSize={48}
+                radius={[5, 5, 0, 0]}
+                isAnimationActive={false}
+              >
                 {chart.map((c) => (
                   <Cell
                     key={c.iso}
-                    fill={c.iso === today ? "var(--color-brand)" : "var(--color-gilt)"}
+                    fill={c.iso === today ? "var(--bar-today)" : "var(--bar)"}
                   />
                 ))}
               </Bar>
@@ -298,134 +262,151 @@ function Painel() {
         </div>
       </section>
 
-      <section>
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl">Clientes com pagamento pendente</h2>
-          <Link to="/fiado" className="text-[11px] text-muted-foreground underline">
-            ver fiado
-          </Link>
-        </div>
-        <div className="mt-3 space-y-2.5">
+      <div className={styles["lists"]}>
+        <section className={styles["sheet"]}>
+          <div className={styles["sectionHeading"]}>
+            <h2>Clientes com pagamentos pendentes</h2>
+            <Link
+              to="/fiado"
+              className={styles["more"]}
+              aria-label="Ver todos os clientes com pagamentos pendentes"
+            >
+              <ArrowRight size={18} />
+            </Link>
+          </div>
           {debtors.length === 0 && (
-            <p className="panel p-4 text-sm text-muted-foreground">
-              Nenhum cliente com saldo em aberto.
-            </p>
+            <p className={styles["empty"]}>Nenhum cliente com saldo em aberto.</p>
           )}
           {debtors.slice(0, 4).map(({ customer, balance }) => (
-            <div key={customer.id} className="panel p-3.5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="font-display text-[15px] leading-tight">{customer.name}</div>
-                  <div className="mt-0.5 text-[11px] text-muted-foreground">
-                    {cycleLabel[customer.payment_cycle]} · {customer.phone}
-                  </div>
-                </div>
-                <span
-                  className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                    customer.status === "atrasado"
-                      ? "bg-accent/10 text-accent"
-                      : "bg-gilt/15 text-gilt"
-                  }`}
-                >
+            <div key={customer.id} className={styles["listRow"]}>
+              <div className={styles["rowContent"]}>
+                <strong>{customer.name}</strong>
+                <small>
+                  {cycleLabel[customer.payment_cycle]} ·{" "}
                   {customer.status === "atrasado" ? "Atrasado" : "Pendente"}
-                </span>
+                </small>
+                <small>{customer.phone}</small>
               </div>
-              <div className="mt-3 flex items-center justify-between">
-                <span className="text-[12px] text-muted-foreground">Saldo devedor</span>
-                <span className="font-display text-lg text-accent">{brl(balance)}</span>
-              </div>
+              <b className={styles["debt"]}>{brl(balance)}</b>
               <a
+                className={styles["more"]}
                 href={whatsappLink(
                   customer.phone,
                   `Olá ${customer.name}! Passando para lembrar do fechamento das marmitas: total de ${brl(balance)}. Obrigado!`,
                 )}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand py-2.5 text-[13px] font-medium text-brand-foreground transition-opacity hover:opacity-95 active:opacity-85"
+                aria-label={`Cobrar ${customer.name} no WhatsApp`}
+                title="Cobrar no WhatsApp"
               >
-                <MessageCircle className="size-4" /> Enviar cobrança no WhatsApp
+                <MessageCircle size={18} />
               </a>
             </div>
           ))}
-        </div>
-      </section>
-
-      <section>
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl">Pedidos de hoje</h2>
-          <Link to="/pedidos" className="text-[11px] text-muted-foreground underline">
-            ver todos
-          </Link>
-        </div>
-        <div className="mt-3 space-y-2">
-          {isLoading && <p className="text-sm text-muted-foreground">Carregando…</p>}
+        </section>
+        <section className={styles["sheet"]}>
+          <div className={styles["sectionHeading"]}>
+            <h2>Pedidos recentes</h2>
+            <Link
+              to="/pedidos"
+              className={styles["more"]}
+              aria-label="Ver todos os pedidos"
+            >
+              <ArrowRight size={18} />
+            </Link>
+          </div>
+          {isLoading && <p className={styles["empty"]}>Carregando pedidos…</p>}
           {!isLoading && todayOrders.length === 0 && (
-            <p className="panel p-4 text-sm text-muted-foreground">Nenhum pedido hoje ainda.</p>
+            <p className={styles["empty"]}>Nenhum pedido hoje.</p>
           )}
-          {todayOrders.map((o) => {
-            const awaiting = isAwaitingClassification(o);
-            return (
-              <div key={o.id} className="panel flex items-center gap-3 p-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium">{o.customers?.name}</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {formatSizes(o.qty_g, o.qty_m, o.qty_p, o.quantity)} ·{" "}
-                    {o.source === "whatsapp" || o.source === "mensagem"
-                      ? "via WhatsApp"
-                      : "manual"}
-                  </p>
-                </div>
-                <span className="text-[13px] font-medium">{brl(Number(o.total))}</span>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                    awaiting
-                      ? "bg-gilt/15 text-gilt"
-                      : o.paid
-                        ? "bg-good/10 text-good"
-                        : "bg-accent/10 text-accent"
-                  }`}
-                >
-                  {awaiting ? "Aguardando OK/OKK" : o.paid ? "OK · Pago" : "OKK · Fiado"}
-                </span>
-                <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-secondary-foreground">
-                  {deliveryLabel[o.delivery_status]}
-                </span>
+          {todayOrders.map((o) => (
+            <div key={o.id} className={styles["listRow"]}>
+              <ReceiptText size={18} className={styles["rowIcon"]} />
+              <div className={styles["rowContent"]}>
+                <strong>{o.customers?.name}</strong>
+                <small>
+                  {formatSizes(o.qty_g, o.qty_m, o.qty_p, o.quantity)} ·{" "}
+                  {o.source === "whatsapp" || o.source === "mensagem"
+                    ? "WhatsApp"
+                    : "Manual"}
+                </small>
+                <small>{deliveryLabel[o.delivery_status]}</small>
               </div>
-            );
-          })}
-        </div>
-      </section>
+              <div className={styles["orderValue"]}>
+                <b>{brl(Number(o.total))}</b>
+                <small>
+                  {isAwaitingClassification(o)
+                    ? "Aguardando OK/OKK"
+                    : o.paid
+                      ? "OK · Pago"
+                      : "OKK · Fiado"}
+                </small>
+              </div>
+            </div>
+          ))}
+        </section>
+      </div>
     </div>
   );
 }
 
-function Kpi({ label, value, hint }: { label: string; value: string; hint: string }) {
-  return (
-    <div className="panel p-3.5">
-      <div className="label-cap">{label}</div>
-      <div className="mt-1 font-display text-2xl">{value}</div>
-      <div className="mt-1 text-[11px] text-muted-foreground">{hint}</div>
-    </div>
-  );
-}
-
-function SizeBox({
+function Metric({
   label,
   value,
-  highlight = false,
+  icon: Icon,
+  tone,
 }: {
   label: string;
-  value: number;
-  highlight?: boolean;
+  value: string;
+  icon: LucideIcon;
+  tone: string;
 }) {
   return (
-    <div
-      className={`rounded-lg border p-2.5 text-center ${
-        highlight ? "border-brand/30 bg-brand/5" : "border-border bg-card"
-      }`}
-    >
-      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className="mt-0.5 font-display text-base">{value}</div>
+    <div className={styles["metric"]} data-tone={tone}>
+      <span className={styles["metricIcon"]}>
+        <Icon size={19} />
+      </span>
+      <span className={styles["metricLabel"]}>{label}</span>
+      <strong>{value}</strong>
     </div>
+  );
+}
+
+function SalesBlock({
+  title,
+  amount,
+  sizes,
+  icon: Icon,
+  tone,
+}: {
+  title: string;
+  amount: number;
+  icon: LucideIcon;
+  tone: string;
+  sizes: { qtyP: number; qtyM: number; qtyG: number; totalMeals: number };
+}) {
+  return (
+    <section className={styles["sale"]} data-tone={tone}>
+      <div className={styles["saleHeader"]}>
+        <h2>
+          <Icon size={20} />
+          {title}
+        </h2>
+        <strong>{brl(amount)}</strong>
+      </div>
+      <dl className={styles["sizes"]}>
+        {Object.entries({
+          P: sizes.qtyP,
+          M: sizes.qtyM,
+          G: sizes.qtyG,
+          Total: sizes.totalMeals,
+        }).map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

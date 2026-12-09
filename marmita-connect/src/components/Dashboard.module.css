@@ -1,0 +1,468 @@
+.shell {
+  --background: #f3f5f8;
+  --foreground: #162d47;
+  --card: #fff;
+  --border: #dae2eb;
+  --muted: #edf2f7;
+  --muted-foreground: #56687b;
+  --green: #087454;
+  --green-wash: #dcf4e9;
+  --red: #ad4553;
+  --red-wash: #fbe7e9;
+  --bar: #91abc7;
+  --bar-today: #1c446e;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+:global(.dark) .shell {
+  --background: #101b28;
+  --foreground: #eaf1fa;
+  --card: #19293b;
+  --border: #324357;
+  --muted: #223449;
+  --muted-foreground: #acbbcc;
+  --green: #77deb1;
+  --green-wash: #193d36;
+  --red: #f9a7ae;
+  --red-wash: #432d3a;
+  --bar: #6080a3;
+  --bar-today: #9bc7f7;
+}
+
+.shell aside {
+  background: var(--card);
+  color: var(--muted-foreground);
+  border-right: 1px solid var(--border);
+  width: 13rem;
+}
+.navTitle {
+  padding: 9px 12px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 650;
+}
+.shell aside nav {
+  margin-top: 12px;
+}
+.shell aside nav a {
+  opacity: 1;
+  min-height: 44px;
+}
+.shell aside nav a:hover,
+.shell aside button:hover {
+  background: var(--muted);
+}
+.shell aside nav a[aria-current="page"] {
+  background: #1d3959;
+  color: white;
+}
+.shell > nav {
+  background: #172e49;
+  color: #fff;
+}
+.shell > nav a {
+  opacity: 0.8;
+}
+.shell > nav a[aria-current="page"] {
+  opacity: 1;
+  color: #ffda91;
+}
+.shell main,
+.header {
+  max-width: 75rem;
+  margin-inline: auto;
+}
+.shell :is(button, a):focus-visible {
+  outline: 3px solid #579de2;
+  outline-offset: 2px;
+}
+
+.header {
+  padding: 12px 14px 0;
+}
+.headerInner {
+  background: linear-gradient(110deg, #142d49, #23496e);
+  color: #fff;
+  border-radius: 16px;
+  padding: 17px 18px 15px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.headerInner::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+  width: 185px;
+  height: 185px;
+  right: -115px;
+  bottom: -127px;
+  border: 1px solid #ffffff1c;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 13px #ffffff06,
+    0 0 0 14px #ffffff1c,
+    0 0 0 28px #ffffff05,
+    0 0 0 29px #ffffff1c,
+    0 0 0 44px #ffffff06;
+}
+.brandRow,
+.brand,
+.headerActions,
+.statusLink,
+.company,
+.date,
+.saleHeader,
+.saleHeader h2,
+.sectionHeading,
+.listRow,
+.more {
+  display: flex;
+  align-items: center;
+}
+.brandRow,
+.sectionHeading,
+.saleHeader {
+  justify-content: space-between;
+  gap: 10px;
+}
+.brand {
+  gap: 10px;
+  min-width: 0;
+}
+.mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 39px;
+  height: 39px;
+  border-radius: 12px;
+  background: #ffdc9e;
+  color: #193856;
+}
+.mark svg {
+  width: 26px;
+  height: 26px;
+  stroke-width: 1.8;
+}
+.wordmark {
+  font-size: clamp(19px, 2vw, 26px);
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.company {
+  gap: 5px;
+  margin-top: 4px;
+  color: #d7e4f2;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.headerActions {
+  flex-shrink: 0;
+}
+.headerActions button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 44px;
+  color: #e0eaf6;
+  border-radius: 8px;
+}
+.headerActions button:hover {
+  background: #ffffff1c;
+}
+.statusLink {
+  width: fit-content;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 4px 10px;
+  min-height: 32px;
+  border: 1px solid #ffffff35;
+  border-radius: 20px;
+  font-size: 12px;
+  color: #edf4fd;
+}
+.statusLink:hover {
+  background: #ffffff18;
+}
+.statusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #bccbd9;
+}
+.statusDot[data-status="WhatsApp conectado"] {
+  background: #68e4b0;
+}
+.statusDot[data-status="Aguardando conexão"] {
+  background: #f8ce7d;
+}
+
+.dashboard {
+  display: grid;
+  gap: 14px;
+  padding: 16px 14px 24px;
+  min-width: 0;
+}
+.dashboard :is(h1, h2) {
+  font-family: inherit;
+  letter-spacing: -0.035em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.dashboard h1 {
+  font-size: clamp(22px, 2vw, 29px);
+}
+.dashboard h2 {
+  font-size: clamp(16px, 1.5vw, 20px);
+}
+.date {
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.kpis,
+.salesGrid,
+.lists {
+  display: grid;
+  gap: 10px;
+}
+.kpis {
+  margin-top: 11px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.metric,
+.sale,
+.sheet {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  min-width: 0;
+  box-shadow: 0 2px 4px #10294305;
+}
+.metric {
+  display: grid;
+  align-content: start;
+  padding: 13px 15px;
+}
+.metricIcon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--tone-wash, var(--muted));
+  color: var(--tone, var(--foreground));
+}
+.shell [data-tone="green"] {
+  --tone: var(--green);
+  --tone-wash: var(--green-wash);
+}
+.shell [data-tone="red"] {
+  --tone: var(--red);
+  --tone-wash: var(--red-wash);
+}
+.metric[data-tone="navy"] {
+  background: #213f60;
+  color: #fff;
+  border-color: #213f60;
+}
+.metric[data-tone="navy"] .metricIcon {
+  background: #ffffff1a;
+  color: #ffdc9e;
+}
+.metricLabel {
+  margin-top: 9px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--muted-foreground);
+}
+.metric[data-tone="navy"] .metricLabel {
+  color: #e0eaf5;
+}
+.metric strong {
+  margin-top: 2px;
+  font-size: clamp(18px, 5.3vw, 28px);
+  line-height: 1.22;
+  letter-spacing: -0.045em;
+  color: var(--tone, inherit);
+  overflow-wrap: anywhere;
+}
+.sale,
+.sheet {
+  padding: 15px;
+}
+.saleHeader {
+  flex-wrap: wrap;
+}
+.saleHeader h2 {
+  gap: 8px;
+}
+.saleHeader svg,
+.saleHeader strong {
+  color: var(--tone);
+}
+.saleHeader strong {
+  font-size: clamp(19px, 2vw, 25px);
+  letter-spacing: -0.04em;
+}
+.sizes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 13px;
+}
+.sizes > div {
+  padding: 5px;
+  text-align: center;
+  background: var(--muted);
+  border-radius: 8px;
+}
+.sizes dt {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  font-weight: 600;
+}
+.sizes dd {
+  font-size: 17px;
+  font-weight: 650;
+}
+.sizes > div:last-child {
+  background: var(--tone-wash);
+  color: var(--tone);
+}
+.sizes > div:last-child dt {
+  color: inherit;
+}
+.chart {
+  height: 153px;
+  margin-top: 16px;
+}
+.more {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  justify-content: center;
+  background: var(--muted);
+  border-radius: 10px;
+  color: var(--foreground);
+}
+.more:hover {
+  box-shadow: inset 0 0 0 1px var(--muted-foreground);
+}
+.listRow {
+  gap: 10px;
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.listRow:last-child {
+  padding-bottom: 0;
+}
+.sectionHeading + .listRow {
+  margin-top: 9px;
+}
+.rowContent {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.listRow strong,
+.listRow small {
+  display: block;
+}
+.listRow small,
+.empty {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.rowIcon {
+  color: var(--muted-foreground);
+  flex-shrink: 0;
+}
+.debt {
+  color: var(--red);
+}
+.orderValue {
+  text-align: right;
+}
+.empty {
+  padding-top: 12px;
+}
+
+@media (min-width: 768px) {
+  .header {
+    padding: 24px 26px 0;
+  }
+  .headerInner {
+    padding: 22px 26px;
+  }
+  .headerInner::after {
+    width: 290px;
+    height: 290px;
+    right: -36px;
+    bottom: -200px;
+  }
+  .headerActions {
+    display: none;
+  }
+  .dashboard {
+    padding: 20px 26px 32px;
+    gap: 16px;
+  }
+  .salesGrid,
+  .lists {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+  .sale,
+  .sheet,
+  .metric {
+    padding: 18px;
+  }
+  .chart {
+    height: 168px;
+  }
+}
+@media (min-width: 1040px) {
+  .kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .metric {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .metricIcon {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .metricLabel {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0;
+    font-size: 13px;
+  }
+  .metric strong {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+  }
+  .statusLink {
+    position: absolute;
+    right: 28px;
+    top: 50%;
+    transform: translateY(-50%);
+    margin: 0;
+    min-height: 38px;
+  }
+  .brandRow {
+    padding-right: 220px;
+  }
+}

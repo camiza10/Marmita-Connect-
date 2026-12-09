@@ -93,7 +93,7 @@ export function WhatsAppConnection({ companyId }: { companyId?: string | undefin
   }
 
   return (
-    <section className="panel p-4">
+    <section id="integracao-whatsapp" className="panel p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-lg">WhatsApp Receptor (Somente Entrada)</h2>
         <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">

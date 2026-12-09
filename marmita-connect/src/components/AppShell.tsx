@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -11,12 +11,17 @@ import {
   Moon,
   Sun,
   LogOut,
+  Soup,
+  Store,
+  ChevronRight,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCompany, useWhatsAppConnection } from "@/lib/queries";
 import { setupCompany } from "@/lib/company.functions";
 import { getStoredTheme, toggleTheme, type Theme } from "@/lib/theme";
 import { initials } from "@/lib/format";
+
+import dashboard from "./Dashboard.module.css";
 
 const nav = [
   { to: "/painel", label: "Painel", icon: LayoutGrid },
@@ -28,8 +33,15 @@ const nav = [
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { data: company, isFetched } = useCompany();
-  const { data: waConn } = useWhatsAppConnection(company?.id);
+  const isDashboard = useLocation({
+    select: (location) => /^\/painel\/?$/.test(location.pathname),
+  });
+  const { data: company, isFetched, isError: companyError } = useCompany();
+  const {
+    data: waConn,
+    isLoading: loadingConnection,
+    isError: connectionError,
+  } = useWhatsAppConnection(company?.id);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [theme, setTheme] = useState<Theme>(() => getStoredTheme());
@@ -43,12 +55,16 @@ export function AppShell({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       const { data } = await supabase.auth.getUser();
-      const meta = (data.user?.user_metadata ?? {}) as { full_name?: string; name?: string };
+      const meta = (data.user?.user_metadata ?? {}) as {
+        full_name?: string;
+        name?: string;
+      };
       try {
         await setupCompany({
           data: {
             companyName: "Minha marmitaria",
-            fullName: meta.full_name || meta.name || data.user?.email || "Responsável",
+            fullName:
+              meta.full_name || meta.name || data.user?.email || "Responsável",
           },
         });
         if (!cancelled) queryClient.invalidateQueries();
@@ -72,23 +88,44 @@ export function AppShell({ children }: { children: ReactNode }) {
     company?.whatsapp_connected || (waConn && waConn.status === "ativo"),
   );
 
+  const dashboardStatus =
+    companyError || connectionError
+      ? "Status indisponível"
+      : !isFetched || loadingConnection
+        ? "Consultando conexão"
+        : waConn?.status === "pendente"
+          ? "Aguardando conexão"
+          : (waConn ? waConn.status === "ativo" : company?.whatsapp_connected)
+            ? "WhatsApp conectado"
+            : "WhatsApp desconectado";
+
   return (
-    <div className="min-h-screen bg-background pb-24 md:flex md:gap-0 md:pb-0">
+    <div
+      className={`${isDashboard ? dashboard["shell"] : ""} min-h-screen bg-background pb-24 md:flex md:gap-0 md:pb-0`}
+    >
       {/* Desktop sidebar */}
       <aside className="no-print sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-ink px-4 py-6 text-background md:flex dark:text-foreground">
-        <div className="font-display text-2xl leading-none tracking-tight">
-          Verde<span className="italic text-gilt">&amp;</span>Mesa
-        </div>
-        <div className="mt-1.5 text-[10px] tracking-[0.22em] uppercase opacity-50">
-          Marmitaria · SaaS
-        </div>
+        {isDashboard ? (
+          <div className={dashboard["navTitle"]}>Menu principal</div>
+        ) : (
+          <>
+            <div className="font-display text-2xl leading-none tracking-tight">
+              Verde<span className="italic text-gilt">&amp;</span>Mesa
+            </div>
+            <div className="mt-1.5 text-[10px] tracking-[0.22em] uppercase opacity-50">
+              Marmitaria · SaaS
+            </div>
+          </>
+        )}
         <nav className="mt-8 space-y-1">
           {nav.map((item) => (
             <Link
               key={item.to}
               to={item.to}
               className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] opacity-70 transition-colors hover:bg-background/10 hover:opacity-100"
-              activeProps={{ className: "bg-background/15 opacity-100 font-medium" }}
+              activeProps={{
+                className: "bg-background/15 opacity-100 font-medium",
+              }}
             >
               <item.icon className="size-4" />
               {item.label}
@@ -100,7 +137,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             onClick={() => setTheme(toggleTheme())}
             className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] opacity-70 transition-colors hover:bg-background/10 hover:opacity-100"
           >
-            {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
+            {theme === "dark" ? (
+              <Sun className="size-4" />
+            ) : (
+              <Moon className="size-4" />
+            )}
             {theme === "dark" ? "Tema claro" : "Tema escuro"}
           </button>
           <button
@@ -114,48 +155,98 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <div className="min-w-0 flex-1">
         {/* Mobile / top header */}
-        <header className="no-print rounded-b-[1.75rem] bg-brand px-5 pt-5 pb-4 text-brand-foreground shadow-[0_10px_30px_-12px_oklch(0.22_0.042_263/0.55)] md:rounded-none md:shadow-none">
-          <div className="mx-auto flex max-w-5xl items-center justify-between">
-            <div className="md:hidden">
-              <div className="font-display text-[27px] leading-none tracking-tight">
-                Verde<span className="italic text-gilt">&amp;</span>Mesa
+        {isDashboard ? (
+          <header className={dashboard["header"]}>
+            <div className={dashboard["headerInner"]}>
+              <div className={dashboard["brandRow"]}>
+                <div className={dashboard["brand"]}>
+                  <span className={dashboard["mark"]}>
+                    <Soup aria-hidden="true" />
+                  </span>
+                  <div>
+                    <div className={dashboard["wordmark"]}>Marmita Connect</div>
+                    <div className={dashboard["company"]}>
+                      <Store size={14} aria-hidden="true" />
+                      {company?.name ?? "Sua marmitaria"}
+                    </div>
+                  </div>
+                </div>
+                <div className={dashboard["headerActions"]}>
+                  <button
+                    onClick={() => setTheme(toggleTheme())}
+                    aria-label="Alternar tema"
+                  >
+                    {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+                  </button>
+                  <button onClick={signOut} aria-label="Sair">
+                    <LogOut size={18} />
+                  </button>
+                </div>
               </div>
-              <div className="mt-1.5 text-[10px] tracking-[0.22em] uppercase opacity-55">
-                Marmitaria · SaaS
+              <Link
+                to="/whatsapp"
+                hash="integracao-whatsapp"
+                className={dashboard["statusLink"]}
+              >
+                <span
+                  className={dashboard["statusDot"]}
+                  data-status={dashboardStatus}
+                />
+                {dashboardStatus}
+                <ChevronRight size={14} aria-hidden="true" />
+              </Link>
+            </div>
+          </header>
+        ) : (
+          <header className="no-print rounded-b-[1.75rem] bg-brand px-5 pt-5 pb-4 text-brand-foreground shadow-[0_10px_30px_-12px_oklch(0.22_0.042_263/0.55)] md:rounded-none md:shadow-none">
+            <div className="mx-auto flex max-w-5xl items-center justify-between">
+              <div className="md:hidden">
+                <div className="font-display text-[27px] leading-none tracking-tight">
+                  Verde<span className="italic text-gilt">&amp;</span>Mesa
+                </div>
+                <div className="mt-1.5 text-[10px] tracking-[0.22em] uppercase opacity-55">
+                  Marmitaria · SaaS
+                </div>
+              </div>
+              <div className="hidden md:block">
+                <div className="font-display text-xl">
+                  {company?.name ?? "Sua marmitaria"}
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setTheme(toggleTheme())}
+                  aria-label="Alternar tema"
+                  className="grid size-11 place-items-center rounded-full bg-background/10 transition-opacity active:opacity-75 md:hidden"
+                >
+                  {theme === "dark" ? (
+                    <Sun className="size-4" />
+                  ) : (
+                    <Moon className="size-4" />
+                  )}
+                </button>
+                <button
+                  onClick={signOut}
+                  aria-label="Sair"
+                  className="grid size-11 place-items-center rounded-full bg-background/10 transition-opacity active:opacity-75 md:hidden"
+                >
+                  <LogOut className="size-4" />
+                </button>
+                <span className="grid size-10 place-items-center rounded-full bg-background/10 text-xs font-semibold">
+                  {initials(company?.name ?? "VM")}
+                </span>
               </div>
             </div>
-            <div className="hidden md:block">
-              <div className="font-display text-xl">{company?.name ?? "Sua marmitaria"}</div>
+            <div className="mx-auto mt-4 flex max-w-5xl items-center gap-2 rounded-full bg-background/10 px-3 py-2 text-[11px] opacity-85">
+              <span
+                className={`size-2 rounded-full ${isWhatsAppConnected ? "bg-good" : "bg-gilt"}`}
+              />
+              {isWhatsAppConnected
+                ? `WhatsApp Business conectado${waConn?.display_phone_number ? ` · ${waConn.display_phone_number}` : ""}`
+                : "WhatsApp Business não conectado"}
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setTheme(toggleTheme())}
-                aria-label="Alternar tema"
-                className="grid size-11 place-items-center rounded-full bg-background/10 transition-opacity active:opacity-75 md:hidden"
-              >
-                {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
-              </button>
-              <button
-                onClick={signOut}
-                aria-label="Sair"
-                className="grid size-11 place-items-center rounded-full bg-background/10 transition-opacity active:opacity-75 md:hidden"
-              >
-                <LogOut className="size-4" />
-              </button>
-              <span className="grid size-10 place-items-center rounded-full bg-background/10 text-xs font-semibold">
-                {initials(company?.name ?? "VM")}
-              </span>
-            </div>
-          </div>
-          <div className="mx-auto mt-4 flex max-w-5xl items-center gap-2 rounded-full bg-background/10 px-3 py-2 text-[11px] opacity-85">
-            <span
-              className={`size-2 rounded-full ${isWhatsAppConnected ? "bg-good" : "bg-gilt"}`}
-            />
-            {isWhatsAppConnected
-              ? `WhatsApp Business conectado${waConn?.display_phone_number ? ` · ${waConn.display_phone_number}` : ""}`
-              : "WhatsApp Business não conectado"}
-          </div>
-        </header>
+          </header>
+        )}
 
         <main className="mx-auto max-w-5xl">{children}</main>
       </div>
