@@ -338,24 +338,19 @@ describe("AF-02 — Controle de execução estrito de scripts/bootstrap-lockfile
       fs.mkdirSync(testsDir, { recursive: true });
 
       fs.copyFileSync(realScriptPath, path.join(scriptsDir, "bootstrap-lockfile-and-validate.sh"));
+      fs.copyFileSync(path.join(path.dirname(realScriptPath), "check-node-version.cjs"), path.join(scriptsDir, "check-node-version.cjs"));
       fs.chmodSync(path.join(scriptsDir, "bootstrap-lockfile-and-validate.sh"), 0o755);
       fs.writeFileSync(path.join(projDir, "package.json"), JSON.stringify({ name: "marmita-connect" }));
       fs.writeFileSync(path.join(testsDir, "verify-missao07-af01-af11.mjs"), "console.log('OK');\n");
 
       const nodeVer = config.nodeVersion ?? "v22.14.0";
       const realNode = process.execPath;
-      // Fake node wrapper: simulates process.versions.node and -v while executing real node
+      // Simula apenas a saída da CLI. O validador roda no Node real.
       fs.writeFileSync(
         path.join(fakeBin, "node"),
         `#!/bin/bash
-if [ "\${1:-}" = "-v" ]; then echo "${nodeVer}"; exit 0; fi
-if [ "\${1:-}" = "-e" ]; then
-  shift
-  SCRIPT="Object.defineProperty(process.versions, 'node', { value: '${nodeVer.replace(/^v/, "")}' }); \$1"
-  "${realNode}" -e "\$SCRIPT"
-  exit \$?
-fi
-"${realNode}" "\$@"
+if [ "$1" = "-v" ]; then echo "${nodeVer}"; exit 0; fi
+exec "${realNode}" "$@"
 `,
         { mode: 0o755 },
       );
@@ -431,10 +426,20 @@ exit 0
     }
   }
 
-  it("01. Bloqueia Node abaixo da versão mínima (v18.20.4) com exit code != 0", () => {
-    const res = runScriptWithFakeEnv({ nodeVersion: "v18.20.4" });
-    expect(res.exitCode).not.toBe(0);
-    expect(res.output).toContain("Node.js 18.20.4");
+  it.each(["v18.20.4", "v22.11.1", "v22.12.0-rc.1"])(
+    "01. Bloqueia Node %s antes de executar npm",
+    (nodeVersion) => {
+      const res = runScriptWithFakeEnv({ nodeVersion, hideNpm: true });
+      expect(res.exitCode).toBe(1);
+      expect(res.output).toContain("Exigido Node.js >= 22.12.0");
+      expect(res.output).toContain(nodeVersion.slice(1));
+    },
+  );
+
+  it.each(["v22.12.0", "v24.0.0"])("Aceita Node %s e avança até a etapa do npm", (nodeVersion) => {
+    const res = runScriptWithFakeEnv({ nodeVersion, hideNpm: true });
+    expect(res.exitCode).toBe(127);
+    expect(res.output).toContain("Binário 'npm' não encontrado");
   });
 
   it("02. Bloqueia quando npm está indisponível com exit code 127", () => {
