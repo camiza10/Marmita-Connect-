@@ -35,3 +35,8 @@ export const manageQrConnection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((value: unknown) => z.enum(["connect", "refresh", "status", "disconnect"]).parse(value))
   .handler(async ({data, context}) => (await import("./evolution.server")).manageQr(context, data));
+
+export const isWhatsAppQueueBlocked = createServerFn({ method: "GET" }).handler(async () => {
+  const { whatsAppQueueBlocked } = await import("./whatsapp-environment");
+  return whatsAppQueueBlocked();
+});

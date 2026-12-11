@@ -1,3 +1,4 @@
+import { requireWhatsAppQueue } from "./whatsapp-environment";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { verifyRemoteSupabaseSession } from "@/integrations/supabase/auth-middleware";
@@ -44,6 +45,7 @@ export type WhatsAppAuthContext = {
 export async function authorizeWhatsAppAdminOperation(
   context: WhatsAppAuthContext | null | undefined,
 ): Promise<{ companyId: string; userId: string }> {
+  requireWhatsAppQueue();
   if (!context?.userId || !context?.supabase) {
     throw new Error("Acesso negado: autenticação obrigatória.");
   }

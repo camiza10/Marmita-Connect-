@@ -1,3 +1,4 @@
+import { whatsAppQueueBlocked, sharedQueueMessage } from "@/lib/whatsapp-environment";
 import { createFileRoute } from "@tanstack/react-router";
 import { validCallback } from "@/lib/qr-identity.server";
 import { normalizePhone } from "@/lib/format";
@@ -147,6 +148,7 @@ export async function handleQrWebhookPost(
   },
 ): Promise<Response> {
   const effectiveEnv = deps?.env ?? process.env;
+  if (whatsAppQueueBlocked(effectiveEnv)) return new Response(sharedQueueMessage, { status: 503, headers: { "Cache-Control": "no-store" } });
   const secret =
     deps?.qrSecret ?? effectiveEnv["WHATSAPP_QR_WEBHOOK_SECRET"] ?? "";
   if (secret.length < 32) {

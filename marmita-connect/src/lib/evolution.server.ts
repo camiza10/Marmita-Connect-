@@ -4,6 +4,7 @@ import {
   authorizeWhatsAppAdminOperation,
   type WhatsAppAuthContext,
 } from "./whatsapp.server";
+import { verifyPreviewCallback } from "./whatsapp-environment";
 import { instanceKey } from "./qr-identity.server";
 
 function origin(key: string) {
@@ -111,6 +112,14 @@ export async function manageQr(
   action: "connect" | "status" | "refresh" | "disconnect",
 ) {
   const { companyId } = await authorizeWhatsAppAdminOperation(context);
+  if (action === "connect") {
+    verifyPreviewCallback(origin("MARMITA_PUBLIC_ORIGIN"));
+    origin("EVOLUTION_API_URL");
+    if (!process.env["EVOLUTION_API_KEY"]?.trim())
+      throw new Error("Configure a chave da Evolution API no servidor.");
+    if ((process.env["WHATSAPP_QR_WEBHOOK_SECRET"]?.length ?? 0) < 32)
+      throw new Error("Configure o segredo da ponte QR (mínimo de 32 caracteres).");
+  }
   const read = await db
     .from("whatsapp_connections")
     .select("*")

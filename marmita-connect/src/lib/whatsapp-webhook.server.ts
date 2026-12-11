@@ -1,3 +1,4 @@
+import { requireWhatsAppQueue } from "./whatsapp-environment";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
@@ -1065,6 +1066,7 @@ export async function drainWhatsAppQueue(options?: {
   heartbeatIntervalMs?: number;
   supabase?: SupabaseClient<Database>;
 }): Promise<{ claimed: number; processed: number; failed: number; workerId: string }> {
+  requireWhatsAppQueue();
   const supabaseAdmin =
     options?.supabase ?? (await import("@/integrations/supabase/client.server")).supabaseAdmin;
   const limit = Math.min(Math.max(1, options?.limit ?? 15), 100);

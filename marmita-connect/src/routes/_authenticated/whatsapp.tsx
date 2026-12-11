@@ -11,6 +11,8 @@ import {
   updateCompanyPrices,
   ignoreWhatsAppMessage,
 } from "@/lib/company.functions";
+import { isWhatsAppQueueBlocked } from "@/lib/whatsapp.functions";
+import { sharedQueueMessage } from "@/lib/whatsapp-environment";
 import { WhatsAppConnection } from "@/components/WhatsAppConnection";
 import {
   useMessages,
@@ -58,8 +60,22 @@ export const Route = createFileRoute("/_authenticated/whatsapp")({
       },
     ],
   }),
-  component: Mensagens,
+  loader: () => isWhatsAppQueueBlocked(),
+  component: WhatsAppPage,
 });
+
+function WhatsAppPage() {
+  const blocked = Route.useLoaderData();
+  if (blocked) {
+    return (
+      <section id="integracao-whatsapp" className="space-y-2">
+        <h1 className="text-2xl font-semibold">Integração do WhatsApp</h1>
+        <p>{sharedQueueMessage}</p>
+      </section>
+    );
+  }
+  return <Mensagens />;
+}
 
 const statusLabel: Record<string, string> = {
   aguardando: "Na fila",

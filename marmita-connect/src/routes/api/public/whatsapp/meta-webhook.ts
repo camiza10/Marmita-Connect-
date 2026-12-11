@@ -1,3 +1,4 @@
+import { whatsAppQueueBlocked, sharedQueueMessage } from "@/lib/whatsapp-environment";
 import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -832,6 +833,8 @@ export async function handleMetaWebhookPost(
     return new Response("Assinatura inválida", { status: 401 });
   }
 
+  if (whatsAppQueueBlocked(effectiveEnv)) return new Response(sharedQueueMessage, { status: 503, headers: { "Cache-Control": "no-store" } });
+
   let json: unknown;
   try {
     json = JSON.parse(raw);
@@ -974,6 +977,7 @@ export const Route = createFileRoute("/api/public/whatsapp/meta-webhook")({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        if (whatsAppQueueBlocked()) return new Response(sharedQueueMessage, { status: 503, headers: { "Cache-Control": "no-store" } });
         const verifyToken = process.env["WHATSAPP_VERIFY_TOKEN"];
         if (!verifyToken) return new Response("Webhook não configurado", { status: 503 });
         const url = new URL(request.url);

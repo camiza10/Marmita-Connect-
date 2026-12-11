@@ -1,3 +1,4 @@
+import { whatsAppQueueBlocked, sharedQueueMessage } from "@/lib/whatsapp-environment";
 import { createFileRoute } from "@tanstack/react-router";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
@@ -129,6 +130,8 @@ export async function handleDrainQueueRequest(
       headers: { "content-type": "application/json; charset=utf-8" },
     });
   }
+
+  if (whatsAppQueueBlocked(deps?.env ?? process.env)) return new Response(sharedQueueMessage, { status: 503, headers: { "Cache-Control": "no-store" } });
 
   try {
     const url = new URL(request.url);
