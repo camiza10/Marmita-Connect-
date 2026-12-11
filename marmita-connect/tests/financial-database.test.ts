@@ -1,13 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { classifyWithPersistence, type FinancialCommit } from "../src/lib/financial-persistence";
 import type { FinancialContext } from "../src/lib/financial-command";
 
-// Deliberately no PG*/SUPABASE env fallback: tests can only use this local Unix socket.
+// Cluster local exclusivo, inicializado pelo runner e autenticado por senha aleatória.
 const enabled = process.env["FINANCIAL_LOCAL_DB_TESTS"] === "1";
-const sql = postgres({ host: "/tmp/financial-isolation/socket", port: 55439, database: "postgres", username: "nobody", max: 12, onnotice: () => {} });
+const sql = postgres({ host:"127.0.0.1",port:55439,database:"postgres",username:"postgres",
+  password:process.env["MARMITA_TEST_PG_PASSWORD"], max:12,onnotice:()=>{} });
 const companyA = randomUUID(), companyB = randomUUID(), userA = randomUUID(), userB = randomUUID(), unauthorized = randomUUID();
 let customer: string;
 let legacySnapshot: unknown;
@@ -16,6 +17,7 @@ async function asUser<T>(id: string, run: (tx: postgres.TransactionSql) => Promi
   const result = await sql.begin(async (tx) => {
     await tx`SET LOCAL ROLE authenticated`;
     await tx`SELECT set_config('request.jwt.claim.sub', ${id}, true)`;
+    await tx`SELECT set_config('request.jwt.claims', ${JSON.stringify({sub:id,role:"authenticated"})}, true)`;
     await tx`SET LOCAL statement_timeout = '5s'`;
     return run(tx);
   });
@@ -28,7 +30,7 @@ async function newCustomer(company = companyA) {
 }
 async function pending(cust = customer, event = randomUUID()) {
   return asUser(userA, async (tx) => {
-    const [row] = await tx`SELECT financial_create_pending(${cust},6,3,${event}) AS data`;
+    const [row] = await tx`SELECT create_manual_or_reviewed_order(${cust},3,0,6,(now() at time zone 'America/Sao_Paulo')::date,'aguardando_classificacao','manual',${event}) AS data`;
     return row.data as { id: string; total: number; financial_state: string; paid: boolean; settled_by_payment: boolean };
   });
 }
@@ -44,7 +46,7 @@ async function classify(orderId: string, command: "OK" | "OKK" = "OK", eventId =
     }),
   }, { orderId, command, eventId });
 }
-async function payment(cust: string, amount: number, idempotencyKey: string | null = null) {
+async function payment(cust: string, amount: number, idempotencyKey: string = randomUUID()) {
   return asUser(userA, async (tx) => tx`SELECT financial_register_payment(${cust},${amount},'test',NULL,${idempotencyKey})`);
 }
 async function legacy(cust: string, total: number, paid = false, settled = false) {
@@ -58,23 +60,34 @@ async function row(id: string) { const [r] = await sql`SELECT * FROM orders WHER
 (enabled ? describe : describe.skip)("isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)", () => {
   beforeAll(async () => {
     const [proof] = await sql`SELECT current_setting('data_directory') AS directory, inet_server_addr() AS address`;
-    expect(proof.directory).toBe("/tmp/financial-isolation/pg");
-    expect(proof.address).toBeNull();
-    const [count] = await sql`SELECT count(*)::int AS n FROM companies`;
-    expect(count.n).toBe(0);
+    expect(proof.directory).toMatch(/^\/tmp\/marmita-postgres-[a-zA-Z0-9]+\/data$/);
+    expect(proof.directory).toBe(process.env["MARMITA_TEST_PG_DIR"]);
+    expect(proof.address).toBe("127.0.0.1");
+    const [fresh] = await sql`SELECT to_regclass('public.companies') AS existing`;
+    expect(fresh.existing).toBeNull();
+    await sql.unsafe(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
+      CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,raw_user_meta_data jsonb);
+      CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+      GRANT USAGE ON SCHEMA auth TO authenticated, service_role, anon;`);
+    const dir = new URL('../drizzle/migrations/',import.meta.url);
+    const migrations = (await readdir(dir)).filter(f=>f.endsWith('.sql')).sort();
+    expect(migrations).toHaveLength(27);
+    async function migrate(files:string[]) {
+      const session=await sql.reserve();
+      try { for(const file of files) await session.unsafe(await readFile(new URL(file,dir),'utf8')); }
+      finally { session.release(); }
+    }
+    await migrate(migrations.slice(0,10));
     await sql`INSERT INTO companies(id,name,price_g,price_p) VALUES(${companyA},'Synthetic A',20,18),(${companyB},'Synthetic B',20,18)`;
+    await sql`INSERT INTO auth.users(id) VALUES(${userA}),(${userB}),(${unauthorized})`;
     await sql`INSERT INTO profiles(id,company_id) VALUES(${userA},${companyA}),(${userB},${companyB}),(${unauthorized},${companyA})`;
     const c = await newCustomer();
     await legacy(c, 100); await legacy(c,60,true); await legacy(c,40,true,true);
     await sql`INSERT INTO payments(company_id,customer_id,amount) VALUES(${companyA},${c},40)`;
     const [before] = await sql`SELECT jsonb_agg(to_jsonb(o) ORDER BY id) AS data FROM orders o`;
     legacySnapshot = before.data;
-    // Apply 0010 and 0011 migrations after historical synthetic rows exist, to prove no backfill.
-    const proposal = await readFile(new URL('../docs/sql/financial-infrastructure.proposed.sql', import.meta.url), 'utf8');
-    await sql.begin(tx => tx.unsafe(proposal.replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, '')));
-    const hardening = await readFile(new URL('../drizzle/migrations/0011_pre_production_hardening.sql', import.meta.url), 'utf8');
-    await sql.begin(tx => tx.unsafe(hardening.replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, '')));
-    const [after] = await sql`SELECT jsonb_agg(to_jsonb(o)-'financial_state'-'financial_phone'-'financial_conversation_id'-'financial_creation_event'-'financial_last_audit_id' ORDER BY id) AS data FROM orders o`;
+    await migrate(migrations.slice(10));
+    const [after] = await sql`SELECT jsonb_agg((SELECT jsonb_object_agg(e.key,e.value) FROM jsonb_each(to_jsonb(o)) e WHERE e.key IN (SELECT jsonb_object_keys(${sql.json(before.data[0])}::jsonb))) ORDER BY id) AS data FROM orders o`;
     expect(after.data).toEqual(legacySnapshot);
     await sql`INSERT INTO financial_permissions(company_id,user_id,can_classify) VALUES(${companyA},${userA},true),(${companyB},${userB},true)`;
   });
@@ -136,6 +149,26 @@ async function row(id: string) { const [r] = await sql`SELECT * FROM orders WHER
     const c=await newCustomer(),p=await pending(c); await legacy(c,100); await payment(c,40);
     expect((await classify(p.id)).result.reason).toBe('PAGAMENTO_PARCIAL_OU_NAO_RASTREAVEL'); expect((await row(p.id)).paid).toBe(false);
   });
+  it.each(["OK", "OKK"] as const)("revalida o saldo no commit %s após leitura anterior ao pagamento", async command => {
+    const c = await newCustomer(), p = await pending(c), old = await legacy(c, 100);
+    const event = randomUUID();
+    const [before] = await sql`SELECT financial_echo_context(${companyA},${c},${event},${command},now()) AS data`;
+    expect(before.data.orders[0].paymentState).toBe("NONE");
+    await payment(c, 40);
+    const [operator] = await asUser(userA, tx => tx`SELECT financial_classify_order(${p.id},${randomUUID()},${command},now(),true,'CONFIRMACAO_VALIDADA') AS data`);
+    expect(operator.data.reason).toBe("PAGAMENTO_PARCIAL_OU_NAO_RASTREAVEL");
+    const echo = async () => (await sql`SELECT financial_classify_by_echo(${companyA},${c},${p.id},${event},${command},now(),true,'CONFIRMACAO_VALIDADA') AS data`)[0].data;
+    expect(await echo()).toMatchObject({outcome:"blocked",reason:"PAGAMENTO_PARCIAL_OU_NAO_RASTREAVEL"});
+    expect((await echo()).outcome).toBe("duplicate");
+    expect(await row(p.id)).toMatchObject({paid:false,financial_state:"aguardando_classificacao",total:"174.00"});
+    expect((await row(old)).paid).toBe(false);
+    const [balance] = await sql`SELECT 100-sum(amount) AS remaining,count(*)::int AS entries FROM payments WHERE company_id=${companyA} AND customer_id=${c}`;
+    expect(Number(balance.remaining)).toBe(60);
+    expect(balance.entries).toBe(1);
+    await payment(c, 60);
+    expect((await row(old)).settled_by_payment).toBe(true);
+    expect((await classify(p.id, command)).result.state).toBe(command === "OK" ? "pago" : "fiado");
+  });
   it("new fiado participates in FIFO and settles without repricing", async () => {
     const c=await newCustomer(),p=await pending(c); await classify(p.id,'OKK'); await payment(c,174);
     expect(await row(p.id)).toMatchObject({financial_state:'fiado',paid:true,settled_by_payment:true,total:'174.00'});
@@ -152,6 +185,52 @@ async function row(id: string) { const [r] = await sql`SELECT * FROM orders WHER
     expect(a[0].financial_register_payment).toBe(b[0].financial_register_payment);
     const [count] = await sql`SELECT count(*)::int AS n FROM payments WHERE customer_id=${c}`;
     expect(count.n).toBe(1);
+  });
+  it("QR: duas empresas, mesmo telefone, reinício do cliente SQL, OK/OKK e idempotência", async () => {
+    const phone="11987654321";
+    async function prepare(cid:string) {
+      const name="mc-"+randomUUID(), pid="qr:"+name;
+      await sql`INSERT INTO whatsapp_connections(company_id,phone_number_id,whatsapp_business_account_id,provider_instance_id,connection_mode,status) VALUES(${cid},${pid},${pid},${name},'qr_bridge_inbound','ativo')`;
+      const [cust]=await sql`INSERT INTO customers(company_id,name,phone) VALUES(${cid},'Teste QR',${phone}) RETURNING id`;
+      const [msg]=await sql`INSERT INTO whatsapp_messages(company_id,phone,body,direction,status,message_uid,phone_number_id,source,received_at)
+        VALUES(${cid},${phone},'Duas médias','inbound','aguardando',${"wa:"+pid+":pedido"},${pid},'whatsapp_cloud',now()) RETURNING id`;
+      const [order]=await sql`SELECT complete_whatsapp_message_order(${msg.id},${cid},${cust.id},0,2,0,(now() at time zone 'America/Sao_Paulo')::date,'{}') id`;
+      return {cid,pid,customer:cust.id,order:order.id};
+    }
+    const [a,b]=await Promise.all([prepare(companyA),prepare(companyB)]);
+    const fresh=postgres({host:"127.0.0.1",port:55439,database:"postgres",username:"postgres",password:process.env["MARMITA_TEST_PG_PASSWORD"],max:2});
+    try {
+      for(const [data,cmd] of [[a,"OK"],[b,"OKK"]] as const) {
+        const event="echo:"+data.pid+":confirmacao";
+        const context=(await fresh`SELECT financial_echo_context(${data.cid},${data.customer},${event},${cmd},now()) payload`)[0].payload;
+        const committed=await classifyWithPersistence({load:async()=>context,commit:async(_,v)=>(await fresh`SELECT financial_classify_by_echo(${data.cid},${data.customer},${v.pedido_id},${event},${cmd},now(),${v.acao_financeira==="SOLICITAR_CLASSIFICACAO"},${v.motivo}) payload`)[0].payload},{orderId:data.order,eventId:event,command:cmd});
+        expect(committed.result.state).toBe(cmd==="OK"?"pago":"fiado");
+        expect((await fresh`SELECT financial_classify_by_echo(${data.cid},${data.customer},${data.order},${event},${cmd},now(),true,'CONFIRMACAO_VALIDADA') payload`)[0].payload.outcome).toBe("duplicate");
+      }
+    } finally {await fresh.end();}
+    for(const [uid,own,other] of [[userA,a,b],[userB,b,a]] as const) {
+      await asUser(uid,async tx=>{
+        for(const table of ["whatsapp_connections","customers","orders","whatsapp_messages","financial_events"]){
+          const visible=await tx`SELECT company_id FROM ${tx(table)} WHERE company_id IN (${own.cid},${other.cid})`;
+          expect(visible.length).toBeGreaterThan(0);
+          expect(visible.every(r=>r.company_id===own.cid)).toBe(true);
+        }
+      });
+      await expect(asUser(uid,tx=>tx`UPDATE whatsapp_connections SET status='inativo' WHERE company_id=${other.cid}`)).rejects.toThrow(/permission denied/i);
+    }
+  });
+  it("confirma em paralelo dois clientes da mesma marmitaria na conversa correspondente", async () => {
+    const [first, second] = await Promise.all([newCustomer(), newCustomer()]);
+    const [paid, due] = await Promise.all([pending(first), pending(second)]);
+    const results = await Promise.all([[first,paid.id,"OK"], [second,due.id,"OKK"]].map(async ([client, order, command]) => {
+      const event=randomUUID();
+      const [ctx]=await sql`SELECT financial_echo_context(${companyA},${client},${event},${command},now()) AS data`;
+      expect(ctx.data.orders.map((candidate:{id:string})=>candidate.id)).toEqual([order]);
+      const [res]=await sql`SELECT financial_classify_by_echo(${companyA},${client},${order},${event},${command},now(),true,'CONFIRMACAO_VALIDADA') AS data`;
+      return res.data;
+    }));
+    expect(results[0]).toMatchObject({order_id:paid.id,state:"pago"});
+    expect(results[1]).toMatchObject({order_id:due.id,state:"fiado"});
   });
   it("zz_financial_require_audit_event blocks privileged direct classification without financial_events row", async () => {
     const c = await newCustomer(), p = await pending(c);

@@ -450,7 +450,7 @@ describe("Hardening Pré-Produção — 3. Fila Durável do WhatsApp e Proteçã
             insert: (payload: Record<string, unknown>) => ({
               select: () => ({
                 single: async () => {
-                  if (payload.message_uid === "wa:msg-existing-review") {
+                  if (payload["message_uid"] === "wa:msg-existing-review") {
                     return { data: null, error: { code: "23505", message: "duplicate key" } };
                   }
                   insertedRows.push(payload);
@@ -501,8 +501,8 @@ describe("Hardening Pré-Produção — 3. Fila Durável do WhatsApp e Proteçã
     expect(res.enqueuedIds).toEqual(["row-new-1"]);
     expect(res.skippedIds).toEqual(["row-review-1"]);
     expect(insertedRows).toHaveLength(1);
-    expect(insertedRows[0]?.status).toBe("aguardando");
-    expect(insertedRows[0]?.phone).toBe("11987654321");
+    expect(insertedRows[0]?.["status"]).toBe("aguardando");
+    expect(insertedRows[0]?.["phone"]).toBe("11987654321");
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 

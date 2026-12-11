@@ -1,3 +1,4 @@
+import { verifyBuiltFrontendBundleContent } from "./frontend-config-diagnostics";
 import { describe, expect, it, beforeEach } from "vitest";
 import { validateSupabaseClientConfig } from "@/integrations/supabase/client";
 import { validateSupabaseServerConfig } from "@/integrations/supabase/client.server";
@@ -358,6 +359,7 @@ describe("Argon 4 — Missão 7: Testes Obrigatórios de Conexão Vercel + Supab
         {
           fetchImpl: okFetch,
           supabaseAdminOverride: okAdmin,
+          bundleInspectionOverride: verifyBuiltFrontendBundleContent([{name:"assets/app.js",content:"https://valid-project.supabase.co"+" "+"sb_publishable_valid_anon_key_1234567890"}],{publicUrl:"https://valid-project.supabase.co",publicAnonKey:"sb_publishable_valid_anon_key_1234567890"}),
           frontendConfigOverride: {
             viteSupabaseUrl: "https://valid-project.supabase.co",
             viteSupabaseAnonKey: "sb_publishable_valid_anon_key_1234567890",
@@ -366,8 +368,8 @@ describe("Argon 4 — Missão 7: Testes Obrigatórios de Conexão Vercel + Supab
       );
       expect(pubRes.status).toBe(200);
       const pubJson = (await pubRes.json()) as Record<string, unknown>;
-      expect(pubJson.status).toBe("ok");
-      expect(pubJson.checks).toEqual({
+      expect(pubJson["status"]).toBe("ok");
+      expect(pubJson["checks"]).toEqual({
         server: "ok",
         supabaseConfig: "ok",
         frontendConfig: "ok",
@@ -375,9 +377,9 @@ describe("Argon 4 — Missão 7: Testes Obrigatórios de Conexão Vercel + Supab
         supabaseAuth: "ok",
       });
       // Garante que a resposta pública NÃO expõe segredos nem diagnóstico administrativo
-      expect(pubJson.configDiagnostics).toBeUndefined();
-      expect(pubJson.configuredIntegrations).toBeUndefined();
-      expect(pubJson.queue).toBeUndefined();
+      expect(pubJson["configDiagnostics"]).toBeUndefined();
+      expect(pubJson["configuredIntegrations"]).toBeUndefined();
+      expect(pubJson["queue"]).toBeUndefined();
     } finally {
       if (prevUrl === undefined) delete process.env["SUPABASE_URL"];
       else process.env["SUPABASE_URL"] = prevUrl;
@@ -540,7 +542,7 @@ describe("Argon 4 — Missão 7: Testes Obrigatórios de Conexão Vercel + Supab
       expect(rawText).not.toContain("sb_secret_super_hidden_value_999999");
       expect(rawText).not.toContain("a9F3kL8pQ2wX7vN4mB6cR1tY5zJ0hD8eG4uS2iO9");
       const parsed = JSON.parse(rawText) as { configDiagnostics?: Record<string, boolean> };
-      expect(parsed.configDiagnostics?.supabaseServiceRoleNotPublishable).toBe(true);
+      expect(parsed.configDiagnostics?.["supabaseServiceRoleNotPublishable"]).toBe(true);
     } finally {
       if (prevUrl === undefined) delete process.env["SUPABASE_URL"];
       else process.env["SUPABASE_URL"] = prevUrl;

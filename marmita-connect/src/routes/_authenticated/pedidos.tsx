@@ -525,14 +525,56 @@ function Pedidos() {
             <div key={o.id} className="panel p-3.5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="font-display text-[15px] leading-tight">
-                    {o.customers?.name ?? "Cliente"}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-display text-[15px] leading-tight">
+                      {o.customers?.name ?? "Cliente"}
+                    </span>
+                    {o.customers?.phone && (
+                      <span className="text-[11px] text-muted-foreground">
+                        ({o.customers.phone})
+                      </span>
+                    )}
+                    {o.source !== "manual" && (
+                      <span className="rounded-full bg-good/15 px-2 py-0.5 text-[10px] font-medium text-good">
+                        WhatsApp
+                      </span>
+                    )}
                   </div>
                   <div className="mt-0.5 text-[11px] text-muted-foreground">
                     {fullDate(o.order_date + "T12:00:00")} ·{" "}
                     {formatSizes(o.qty_g, o.qty_m, o.qty_p, o.quantity)} ·{" "}
                     {o.source === "manual" ? "manual" : "via WhatsApp"}
                   </div>
+                  {Array.isArray((o as { items_json?: unknown }).items_json) &&
+                    ((o as { items_json?: Array<{ nome_produto?: string; tamanho?: string | null; quantidade?: number }> }).items_json?.length ?? 0) > 0 && (
+                      <div className="mt-1 text-[11px] text-foreground/80">
+                        Itens:{" "}
+                        {(
+                          o as {
+                            items_json: Array<{
+                              nome_produto?: string;
+                              tamanho?: string | null;
+                              quantidade?: number;
+                            }>;
+                          }
+                        ).items_json
+                          .map(
+                            (it) =>
+                              `${it.quantidade ?? 1}x ${it.nome_produto ?? "Item"}${it.tamanho ? ` (${it.tamanho})` : ""}`,
+                          )
+                          .join(", ")}
+                      </div>
+                    )}
+                  {o.notes && (
+                    <div className="mt-0.5 text-[11px] text-muted-foreground">
+                      Obs.: {o.notes}
+                    </div>
+                  )}
+                  {(o as { delivery_address?: string | null }).delivery_address && (
+                    <div className="mt-0.5 text-[11px] text-muted-foreground">
+                      Entrega: {(o as { delivery_address?: string | null }).delivery_address}
+                    </div>
+                  )}
                 </div>
                 <div className="text-right">
                   <div className="font-display text-lg">{brl(Number(o.total))}</div>

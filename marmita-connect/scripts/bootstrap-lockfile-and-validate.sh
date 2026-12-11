@@ -68,14 +68,7 @@ fi
 NODE_VER="$(node -v)"
 echo "Node.js detectado : $NODE_VER"
 
-node -e '
-  const [maj, min] = process.versions.node.split(".").map(Number);
-  if (maj < 22 || (maj === 22 && min < 12)) {
-    console.error(`[BLOQUEIO AMBIENTAL] Node.js ${process.versions.node} detectado. Exigido Node.js >= 22.12.0.`);
-    process.exit(1);
-  }
-  console.log(`[OK] Versão do Node.js (${process.versions.node}) atende ao requisito >= 22.12.0.`);
-'
+node "$ROOT_DIR/scripts/check-node-version.cjs" "$NODE_VER"
 STEP_NODE="APROVADA (${NODE_VER})"
 
 CURRENT_STAGE="3. Verificação da disponibilidade do npm"

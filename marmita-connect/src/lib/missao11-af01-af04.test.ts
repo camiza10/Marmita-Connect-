@@ -1,3 +1,4 @@
+import { verifyBuiltFrontendBundleContent } from "./frontend-config-diagnostics";
 import { describe, expect, it, beforeEach } from "vitest";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -337,24 +338,19 @@ describe("AF-02 — Controle de execução estrito de scripts/bootstrap-lockfile
       fs.mkdirSync(testsDir, { recursive: true });
 
       fs.copyFileSync(realScriptPath, path.join(scriptsDir, "bootstrap-lockfile-and-validate.sh"));
+      fs.copyFileSync(path.join(path.dirname(realScriptPath), "check-node-version.cjs"), path.join(scriptsDir, "check-node-version.cjs"));
       fs.chmodSync(path.join(scriptsDir, "bootstrap-lockfile-and-validate.sh"), 0o755);
       fs.writeFileSync(path.join(projDir, "package.json"), JSON.stringify({ name: "marmita-connect" }));
       fs.writeFileSync(path.join(testsDir, "verify-missao07-af01-af11.mjs"), "console.log('OK');\n");
 
       const nodeVer = config.nodeVersion ?? "v22.14.0";
       const realNode = process.execPath;
-      // Fake node wrapper: simulates process.versions.node and -v while executing real node
+      // Simula apenas a saída da CLI. O validador roda no Node real.
       fs.writeFileSync(
         path.join(fakeBin, "node"),
         `#!/bin/bash
-if [ "\${1:-}" = "-v" ]; then echo "${nodeVer}"; exit 0; fi
-if [ "\${1:-}" = "-e" ]; then
-  shift
-  SCRIPT="Object.defineProperty(process.versions, 'node', { value: '${nodeVer.replace(/^v/, "")}' }); \$1"
-  "${realNode}" -e "\$SCRIPT"
-  exit \$?
-fi
-"${realNode}" "\$@"
+if [ "$1" = "-v" ]; then echo "${nodeVer}"; exit 0; fi
+exec "${realNode}" "$@"
 `,
         { mode: 0o755 },
       );
@@ -430,10 +426,20 @@ exit 0
     }
   }
 
-  it("01. Bloqueia Node abaixo da versão mínima (v18.20.4) com exit code != 0", () => {
-    const res = runScriptWithFakeEnv({ nodeVersion: "v18.20.4" });
-    expect(res.exitCode).not.toBe(0);
-    expect(res.output).toContain("Node.js 18.20.4");
+  it.each(["v18.20.4", "v22.11.1", "v22.12.0-rc.1"])(
+    "01. Bloqueia Node %s antes de executar npm",
+    (nodeVersion) => {
+      const res = runScriptWithFakeEnv({ nodeVersion, hideNpm: true });
+      expect(res.exitCode).toBe(1);
+      expect(res.output).toContain("Exigido Node.js >= 22.12.0");
+      expect(res.output).toContain(nodeVersion.slice(1));
+    },
+  );
+
+  it.each(["v22.12.0", "v24.0.0"])("Aceita Node %s e avança até a etapa do npm", (nodeVersion) => {
+    const res = runScriptWithFakeEnv({ nodeVersion, hideNpm: true });
+    expect(res.exitCode).toBe(127);
+    expect(res.output).toContain("Binário 'npm' não encontrado");
   });
 
   it("02. Bloqueia quando npm está indisponível com exit code 127", () => {
@@ -520,11 +526,11 @@ describe("AF-03 & AF-04 — Health Check com frontendConfig real e estados expl�
       expect(raw).not.toContain(VALID_ANON);
       expect(raw).not.toContain("configDiagnostics");
       const json = JSON.parse(raw) as { checks: Record<string, string> };
-      expect(json.checks.server).toBe("ok");
-      expect(json.checks.supabaseConfig).toBe("ok");
-      expect(json.checks.frontendConfig).toBe("misconfigured");
-      expect(json.checks.postgresql).toBe("ok");
-      expect(json.checks.supabaseAuth).toBe("ok");
+      expect(json.checks["server"]).toBe("ok");
+      expect(json.checks["supabaseConfig"]).toBe("ok");
+      expect(json.checks["frontendConfig"]).toBe("misconfigured");
+      expect(json.checks["postgresql"]).toBe("ok");
+      expect(json.checks["supabaseAuth"]).toBe("ok");
     } finally {
       restoreEnv();
     }
@@ -549,13 +555,14 @@ describe("AF-03 & AF-04 — Health Check com frontendConfig real e estados expl�
         {
           fetchImpl: okFetch,
           supabaseAdminOverride: failingAdmin,
+          bundleInspectionOverride: verifyBuiltFrontendBundleContent([{name:"assets/app.js",content:VALID_URL+" "+VALID_ANON}],{publicUrl:VALID_URL,publicAnonKey:VALID_ANON}),
           frontendConfigOverride: { viteSupabaseUrl: VALID_URL, viteSupabaseAnonKey: VALID_ANON },
         },
       );
       expect(resPgDown.status).toBe(503);
       const jPgDown = (await resPgDown.json()) as { checks: Record<string, string> };
-      expect(jPgDown.checks.frontendConfig).toBe("ok");
-      expect(jPgDown.checks.postgresql).toBe("down");
+      expect(jPgDown.checks["frontendConfig"]).toBe("ok");
+      expect(jPgDown.checks["postgresql"]).toBe("down");
 
       resetPublicHealthCacheForTest();
       delete process.env["SUPABASE_SERVICE_ROLE_KEY"];
@@ -563,12 +570,13 @@ describe("AF-03 & AF-04 — Health Check com frontendConfig real e estados expl�
         new Request("https://marmita.test/api/public/health"),
         {
           fetchImpl: okFetch,
+          bundleInspectionOverride: verifyBuiltFrontendBundleContent([{name:"assets/app.js",content:VALID_URL+" "+VALID_ANON}],{publicUrl:VALID_URL,publicAnonKey:VALID_ANON}),
           frontendConfigOverride: { viteSupabaseUrl: VALID_URL, viteSupabaseAnonKey: VALID_ANON },
         },
       );
       expect(resNoSrv.status).toBe(503);
       const jNoSrv = (await resNoSrv.json()) as { checks: Record<string, string> };
-      expect(jNoSrv.checks.supabaseConfig).toBe("misconfigured");
+      expect(jNoSrv.checks["supabaseConfig"]).toBe("misconfigured");
     } finally {
       restoreEnv();
     }

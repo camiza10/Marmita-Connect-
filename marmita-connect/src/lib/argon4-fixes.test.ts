@@ -529,7 +529,7 @@ describe("Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4
       null,
     );
     expect(authOutcome.allowed).toBe(true);
-    expect(authOutcome.updatedCount).toBe(1);
+    expect(authOutcome).toMatchObject({ allowed: true, updatedCount: 1 });
 
     const cooldownOutcome = evaluateManualRetryPreparationOutcome(
       {
@@ -1052,7 +1052,7 @@ describe("Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4
               }),
             }),
             update: () => ({
-              eq: async () => ({ data: null, error: null }),
+              eq: () => ({ neq: () => ({ select: () => ({ maybeSingle: async () => ({data:{id:"conn-b"}, error:null}) }) }) }),
             }),
           };
         }
@@ -1364,25 +1364,25 @@ describe("Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4
 
   it("FOR-05: unifica authenticateCronRequest com digest SHA-256 de tamanho fixo e suporte a CRON_SECRET_PREVIOUS (segredo correto, incorreto, antigo, ausente, vazio e formato inválido)", async () => {
     const env = {
-      CRON_SECRET: "segredo-atual-super-forte-2026-1234",
-      CRON_SECRET_PREVIOUS: "segredo-anterior-rotacao-2025-1234",
+      CRON_SECRET: "segredo-atual-super-forte-2026-teste",
+      CRON_SECRET_PREVIOUS: "segredo-anterior-rotacao-2025-teste",
     };
 
     // 1. Segredo atual correto (Authorization: Bearer e x-cron-secret)
     const reqValidBearer = new Request("http://localhost/api/internal/whatsapp/drain-queue", {
-      headers: { Authorization: "Bearer segredo-atual-super-forte-2026-1234" },
+      headers: { Authorization: "Bearer segredo-atual-super-forte-2026-teste" },
     });
     expect(authenticateCronRequest(reqValidBearer, env)).toBe(true);
     expect(await cronAuthMiddleware(reqValidBearer, env)).toBeNull();
 
     const reqValidHeader = new Request("http://localhost/api/internal/whatsapp/drain-queue", {
-      headers: { "x-cron-secret": "segredo-atual-super-forte-2026-1234" },
+      headers: { "x-cron-secret": "segredo-atual-super-forte-2026-teste" },
     });
     expect(authenticateCronRequest(reqValidHeader, env)).toBe(true);
 
     // 2. Segredo antigo (CRON_SECRET_PREVIOUS) durante rotação -> aceito em ambas as funções
     const reqPrevious = new Request("http://localhost/api/internal/whatsapp/drain-queue", {
-      headers: { Authorization: "Bearer segredo-anterior-rotacao-2025-1234" },
+      headers: { Authorization: "Bearer segredo-anterior-rotacao-2025-teste" },
     });
     expect(authenticateCronRequest(reqPrevious, env)).toBe(true);
     expect(await cronAuthMiddleware(reqPrevious, env)).toBeNull();
@@ -1411,12 +1411,12 @@ describe("Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4
     expect(authenticateCronRequest(reqEmptyBearer, env)).toBe(false);
 
     const reqMalformedMulti = new Request("http://localhost/api/internal/whatsapp/drain-queue", {
-      headers: { Authorization: "Bearer segredo-atual-super-forte-2026-1234, extra" },
+      headers: { Authorization: "Bearer segredo-atual-super-forte-2026-teste, extra" },
     });
     expect(authenticateCronRequest(reqMalformedMulti, env)).toBe(false);
 
     const reqBasic = new Request("http://localhost/api/internal/whatsapp/drain-queue", {
-      headers: { Authorization: "Basic segredo-atual-super-forte-2026-1234" },
+      headers: { Authorization: "Basic segredo-atual-super-forte-2026-teste" },
     });
     expect(authenticateCronRequest(reqBasic, env)).toBe(false);
   });
