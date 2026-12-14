@@ -69,7 +69,7 @@ function WhatsAppPage() {
   if (blocked) {
     return (
       <section id="integracao-whatsapp" className="space-y-2">
-        <h1 className="text-2xl font-semibold">Integração do WhatsApp</h1>
+        <h1 className="text-2xl font-semibold">Integração oficial do WhatsApp Business</h1>
         <p>{sharedQueueMessage}</p>
       </section>
     );

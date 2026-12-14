@@ -1052,7 +1052,7 @@ describe("Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4
               }),
             }),
             update: () => ({
-              eq: () => ({ neq: () => ({ select: () => ({ maybeSingle: async () => ({data:{id:"conn-b"}, error:null}) }) }) }),
+              eq: () => ({ select: () => ({ maybeSingle: async () => ({data:{id:"conn-b"}, error:null}) }) }),
             }),
           };
         }

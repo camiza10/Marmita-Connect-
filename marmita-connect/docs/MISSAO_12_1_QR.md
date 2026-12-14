@@ -1,5 +1,7 @@
 # Missão 12.1 · Conexão WhatsApp por QR
 
+> Histórico da Missão 12. A configuração atual do WhatsApp está no [guia da integração oficial da Meta](MISSAO_14_META.md).
+
 A tela **WhatsApp → Ponte QR Code Externa → Conectar WhatsApp** pede uma sessão ao servidor Evolution e mostra o PNG devolvido por ele. A ponte usa o modo Baileys de aparelho vinculado. O número continua no WhatsApp Business do restaurante. A integração oficial da Meta continua disponível no seletor.
 
 ## Instalar a ponte em uma VPS

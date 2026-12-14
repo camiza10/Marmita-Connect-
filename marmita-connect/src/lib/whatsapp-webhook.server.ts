@@ -396,9 +396,10 @@ async function resolveActiveConnectionCached(
   phoneNumberId: string,
   cache: Map<
     string,
-    Promise<{ company_id: string; whatsapp_business_account_id: string } | null>
+    Promise<{ company_id: string; whatsapp_business_account_id: string; display_phone_number: string | null } | null>
   >,
-): Promise<{ company_id: string; whatsapp_business_account_id: string } | null> {
+): Promise<{ company_id: string; whatsapp_business_account_id: string; display_phone_number: string | null } | null> {
+  if (phoneNumberId.startsWith("qr:")) return null;
   const existing = cache.get(phoneNumberId);
   if (existing) {
     return existing;
@@ -406,7 +407,7 @@ async function resolveActiveConnectionCached(
   const pending = (async () => {
     const conn = await supabaseAdmin
       .from("whatsapp_connections")
-      .select("company_id, whatsapp_business_account_id")
+      .select("company_id, whatsapp_business_account_id, display_phone_number")
       .eq("phone_number_id", phoneNumberId)
       .eq("status", "ativo")
       .maybeSingle();
@@ -658,7 +659,7 @@ export async function enqueueMetaMessages(
     customSupabase ?? (await import("@/integrations/supabase/client.server")).supabaseAdmin;
   const connCache = new Map<
     string,
-    Promise<{ company_id: string; whatsapp_business_account_id: string } | null>
+    Promise<{ company_id: string; whatsapp_business_account_id: string; display_phone_number: string | null } | null>
   >();
   const nowMs = options?.nowMs ?? Date.now();
 
@@ -696,7 +697,8 @@ export async function enqueueMetaMessages(
         skippedIds.push(m.messageId);
         return;
       }
-      if (m.wabaId && m.wabaId !== connData.whatsapp_business_account_id) {
+      if (!m.wabaId || m.wabaId !== connData.whatsapp_business_account_id ||
+          (connData.display_phone_number && m.from.replace(/\D/g, "") === connData.display_phone_number.replace(/\D/g, ""))) {
         skippedIds.push(m.messageId);
         return;
       }
@@ -798,7 +800,7 @@ export async function enqueueMetaBusinessEchoes(
     customSupabase ?? (await import("@/integrations/supabase/client.server")).supabaseAdmin;
   const connCache = new Map<
     string,
-    Promise<{ company_id: string; whatsapp_business_account_id: string } | null>
+    Promise<{ company_id: string; whatsapp_business_account_id: string; display_phone_number: string | null } | null>
   >();
   const nowMs = options?.nowMs ?? Date.now();
 
@@ -806,12 +808,6 @@ export async function enqueueMetaBusinessEchoes(
   const lanesByRecipient = new Map<string, ExtractedBusinessEcho[]>();
 
   for (const echo of echoes) {
-    const cmd = echo.text.trim();
-    if (cmd !== "OK" && cmd !== "OKK") {
-      skippedIds.push(echo.messageId);
-      continue;
-    }
-
     const batchKey = `${echo.phoneNumberId}:${echo.messageId}`;
     if (seenBatchKeys.has(batchKey)) {
       skippedIds.push(echo.messageId);
@@ -843,7 +839,9 @@ export async function enqueueMetaBusinessEchoes(
         skippedIds.push(echo.messageId);
         return;
       }
-      if (echo.wabaId && echo.wabaId !== connData.whatsapp_business_account_id) {
+      const businessPhone = (connData.display_phone_number || echo.businessDisplayPhone || "").replace(/\D/g, "");
+      if (!echo.wabaId || echo.wabaId !== connData.whatsapp_business_account_id ||
+          !businessPhone || echo.from.replace(/\D/g, "") !== businessPhone) {
         skippedIds.push(echo.messageId);
         return;
       }
@@ -857,6 +855,17 @@ export async function enqueueMetaBusinessEchoes(
           : new Date(nowMs).toISOString();
       const normalizedPhone = phoneKey(echo.to) || echo.to || "sem-telefone";
 
+      if (cmd !== "OK" && cmd !== "OKK") {
+        // Cardápio e conversa manual fornecem contexto ao Gemini, sem criar trabalho financeiro.
+        const history = await supabaseAdmin.from("whatsapp_messages").insert({
+          company_id: companyId, phone: normalizedPhone, direction: "outbound",
+          body: cmd.slice(0, 2000), status: "ignorado", message_uid: uid, source: "whatsapp_echo",
+          phone_number_id: echo.phoneNumberId, received_at: receivedAt,
+        });
+        if (history.error && history.error.code !== "23505") throw new Error("Falha ao guardar contexto comercial.");
+        skippedIds.push(echo.messageId);
+        return;
+      }
       const ins = await supabaseAdmin
         .from("whatsapp_messages")
         .insert({
@@ -1288,6 +1297,13 @@ export async function drainWhatsAppQueue(options?: {
         return;
       }
 
+      if (row.phone_number_id?.startsWith("qr:")) {
+        const closed = await releaseWhatsAppMessageLockSafe(supabaseAdmin, row.id, workerId, "ignorado", {
+          lastError: "Integração desativada.", leaseGeneration: rowLeaseGen, nextRetryAt: null,
+        });
+        if (closed) processed++;
+        return;
+      }
       if (row.direction === "outbound" || row.source === "whatsapp_echo") {
         const parsedObj = (row.parsed ?? {}) as {
           echo_meta?: Partial<ExtractedBusinessEcho>;
@@ -1442,7 +1458,7 @@ export async function drainWhatsAppQueue(options?: {
         const finalEchoStatus =
           resOutcome === "classified" || resOutcome === "duplicate"
             ? "registrado"
-            : isMultipleEligible || resReason === "CONTEXTO_QR_AMBIGUO"
+            : isMultipleEligible
               ? "revisar"
               : "ignorado";
 
@@ -1700,6 +1716,7 @@ export async function processVerifiedBusinessEcho(
     isLeaseLost?: () => boolean;
   },
 ) {
+  if (echo.phoneNumberId.startsWith("qr:")) return { skipped: true, reason: "INTEGRACAO_DESATIVADA" };
   const commandText = echo.text.trim();
   if (commandText !== "OK" && commandText !== "OKK") {
     return { skipped: true, reason: "COMANDO_NAO_RECONHECIDO" };
@@ -1896,7 +1913,7 @@ export async function processVerifiedBusinessEcho(
   );
 
   if (
-    (eligibleToday.length === 0 || echo.phoneNumberId.startsWith("qr:")) &&
+    eligibleToday.length === 0 &&
     !loadedContext.processedEventIds.includes(eventId) &&
     (await hasInflightCustomerOrderMessage(supabase, companyId, targetKey))
   ) {
@@ -1934,21 +1951,6 @@ export async function processVerifiedBusinessEcho(
             );
           }
 
-          // Um eco QR atrasado precisa apontar para o pedido criado pela conversa daquela sessão.
-          // Mensagens do mesmo segundo não têm ordenação suficiente para confirmar pagamento.
-          if (echo.phoneNumberId.startsWith("qr:") && decision.acao_financeira === "SOLICITAR_CLASSIFICACAO") {
-            const origin = await supabase.from("whatsapp_messages").select("order_id, received_at")
-              .eq("company_id", companyId).eq("phone_number_id", echo.phoneNumberId)
-              .eq("phone", targetKey).eq("direction", "inbound").lte("received_at", receivedAt)
-              .order("received_at", { ascending:false }).limit(2);
-            if (origin.error) throw new Error("Falha ao verificar a origem do pedido QR.");
-            const [last, prior] = origin.data ?? [];
-            if (!last?.received_at || !decision.pedido_id || last.order_id !== decision.pedido_id ||
-                Date.parse(last.received_at) >= receivedDate.getTime() ||
-                last.received_at === prior?.received_at) {
-              return {outcome:"blocked",reason:"CONTEXTO_QR_AMBIGUO",order_id:null,state:null,total:null,audit_id:null};
-            }
-          }
           const rpcArgs: Record<string, unknown> = {
             _company_id: companyId,
             _customer_id: customer.id,

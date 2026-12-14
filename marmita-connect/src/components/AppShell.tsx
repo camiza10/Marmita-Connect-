@@ -85,7 +85,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const isWhatsAppConnected = Boolean(
-    company?.whatsapp_connected || (waConn && waConn.status === "ativo"),
+    waConn?.status === "ativo" && /^\d{5,32}$/.test(waConn.phone_number_id),
   );
 
   const dashboardStatus =
@@ -93,9 +93,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       ? "Status indisponível"
       : !isFetched || loadingConnection
         ? "Consultando conexão"
-        : waConn?.status === "pendente"
+        : waConn?.status === "pendente" && /^\d{5,32}$/.test(waConn.phone_number_id)
           ? "Aguardando conexão"
-          : (waConn ? waConn.status === "ativo" : company?.whatsapp_connected)
+          : isWhatsAppConnected
             ? "WhatsApp conectado"
             : "WhatsApp desconectado";
 

@@ -513,6 +513,7 @@ export type ExtractedMessage = {
 };
 
 export type ExtractedBusinessEcho = {
+  businessDisplayPhone?: string;
   messageId: string;
   from: string;
   to: string;
@@ -534,10 +535,12 @@ export function extractMessages(
     for (const change of entry.changes) {
       if (change.field !== "messages") continue;
       const phoneNumberId = change.value.metadata?.phone_number_id;
-      if (!phoneNumberId) continue;
+      if (!phoneNumberId || phoneNumberId.startsWith("qr:") || !entry.id) continue;
       for (const m of change.value.messages ?? []) {
         const msg = textMessage.safeParse(m);
         if (!msg.success) continue;
+        const business = change.value.metadata?.display_phone_number?.replace(/\D/g, "");
+        if (business && business === msg.data.from.replace(/\D/g, "")) continue;
         let extractedBody = "";
         if (msg.data.type === "text" && msg.data.text?.body.trim()) {
           extractedBody = msg.data.text.body.trim().slice(0, 2000);
@@ -573,9 +576,9 @@ export function extractBusinessEchoes(
   const out: ExtractedBusinessEcho[] = [];
   for (const entry of payload.entry) {
     for (const change of entry.changes) {
-      if (change.field !== "smb_message_echoes" && !change.value.message_echoes) continue;
+      if (change.field !== "smb_message_echoes") continue;
       const phoneNumberId = change.value.metadata?.phone_number_id;
-      if (!phoneNumberId) continue;
+      if (!phoneNumberId || phoneNumberId.startsWith("qr:") || !entry.id) continue;
       const list = change.value.message_echoes ?? change.value.messages ?? [];
       for (const rawEcho of list) {
         const echo = textMessage.safeParse(rawEcho);
@@ -583,7 +586,9 @@ export function extractBusinessEchoes(
         const freshness = evaluateWebhookEventTimestamp(echo.data.timestamp, options);
         if (!freshness.accepted) continue;
         const recipient = (echo.data.to ?? echo.data.recipient_id ?? "").replace(/\D/g, "");
-        if (!recipient) continue;
+        const sender = echo.data.from.replace(/\D/g, "");
+        const business = change.value.metadata?.display_phone_number?.replace(/\D/g, "");
+        if (!recipient || !sender || sender === recipient || (business && sender !== business)) continue;
         const ctx = echo.data.context;
         const quoted = Boolean(ctx?.id);
         const forwarded = Boolean(ctx?.forwarded || ctx?.frequently_forwarded);
@@ -591,6 +596,7 @@ export function extractBusinessEchoes(
           messageId: echo.data.id,
           from: echo.data.from.replace(/\D/g, ""),
           to: recipient,
+          ...(business ? {businessDisplayPhone: business} : {}),
           text: echo.data.text.body,
           timestamp: echo.data.timestamp ?? null,
           phoneNumberId,

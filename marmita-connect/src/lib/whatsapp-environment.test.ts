@@ -6,7 +6,6 @@ import {
   sharedQueueMessage,
 } from "./whatsapp-environment";
 import { handleMetaWebhookPost } from "@/routes/api/public/whatsapp/meta-webhook";
-import { handleQrWebhookPost } from "@/routes/api/public/whatsapp/qr-webhook";
 import { handleDrainQueueRequest } from "@/routes/api/internal/whatsapp/drain-queue";
 import { drainWhatsAppQueue } from "./whatsapp-webhook.server";
 import {
@@ -85,7 +84,6 @@ describe("isolamento da fila de WhatsApp do Preview", () => {
     };
     for (const handler of [
       handleMetaWebhookPost,
-      handleQrWebhookPost,
       handleDrainQueueRequest,
     ]) {
       const request = new Request("https://example.test", {

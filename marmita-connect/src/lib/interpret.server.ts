@@ -410,7 +410,7 @@ async function fetchMetaAudioInlinePart(
   if (!token) return null;
 
   try {
-    const metaRes = await fetchImpl(`https://graph.facebook.com/v21.0/${mediaId}`, {
+    const metaRes = await fetchImpl(`https://graph.facebook.com/v25.0/${mediaId}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!metaRes.ok) return null;
@@ -837,7 +837,7 @@ export async function processIncomingMessage(
     let history: { direction:string; body:string }[] = [];
     const instance = extra?.["phone_number_id"];
     const received = extra?.["received_at"];
-    if (typeof instance === "string" && instance.startsWith("qr:") && typeof received === "string") {
+    if (typeof instance === "string" && /^\d{5,32}$/.test(instance) && typeof received === "string") {
       const start = new Date(Date.parse(received) - 12 * 3600_000).toISOString();
       const prior = await supabase.from("whatsapp_messages").select("direction, body")
         .eq("company_id", companyId).eq("phone_number_id", instance).eq("phone", phone)

@@ -1,5 +1,7 @@
 # Segurança e isolamento
 
+> Histórico da Missão 12. A configuração atual do WhatsApp está no [guia da integração oficial da Meta](../MISSAO_14_META.md).
+
 | Controle | Evidência local |
 |---|---|
 | Acesso administrativo ao QR e à sessão | O servidor resolve a empresa a partir do usuário autenticado e verifica is_company_admin. O cliente solicita uma ação sem informar empresa-alvo ou nome da instância. Testes comportamentais exercitaram QR e desconexão de A e B com sessões distintas e Supabase simulado. |

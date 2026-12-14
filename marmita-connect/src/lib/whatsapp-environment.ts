@@ -1,7 +1,7 @@
 type Env = Record<string, string | undefined>;
 
 export const sharedQueueMessage =
-  "WhatsApp pausado neste Preview. Para receber mensagens ou parear um número, configure um Supabase exclusivo de homologação.";
+  "WhatsApp pausado neste Preview. Para receber mensagens ou conectar um número pela Meta, configure um Supabase exclusivo de homologação.";
 
 export function isWhatsAppPreview(env: Env) {
   const target = env["VERCEL_ENV"] || env["VERCEL_TARGET_ENV"];

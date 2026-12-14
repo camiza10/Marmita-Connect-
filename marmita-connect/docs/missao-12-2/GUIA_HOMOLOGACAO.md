@@ -1,5 +1,7 @@
 # Primeira marmitaria por QR — roteiro de staging
 
+> Histórico da Missão 12. A configuração atual do WhatsApp está no [guia da integração oficial da Meta](../MISSAO_14_META.md).
+
 Use um projeto Supabase de homologação e um domínio estável para a aplicação. A execução da Missão 12.2 terminou no ambiente local. A autorização para a 0026 abrangeu o pacote e o PostgreSQL local. Os passos que alteram Vercel, Supabase, VPS ou o vínculo do aparelho requerem a autorização do responsável pelo ambiente.
 
 ## 1. Conferir o pacote e reproduzir o teste local

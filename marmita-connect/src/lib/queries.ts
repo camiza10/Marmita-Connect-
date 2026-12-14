@@ -15,7 +15,7 @@ import {
   type DashboardFinancialSummary,
   type FinancialFields,
 } from "./financial-state";
-import { isoDay, startOfMonthISO } from "./format";
+import { isoDay } from "./format";
 
 export {
   balanceByCustomer,
@@ -49,6 +49,7 @@ export type OrderCursor = {
 };
 
 export type OrderQueryOptions = {
+  enabled?: boolean;
   companyId?: string | undefined;
   customerId?: string;
   fromDate?: string;
@@ -70,6 +71,7 @@ export type PaymentCursor = {
 };
 
 export type PaymentQueryOptions = {
+  enabled?: boolean;
   companyId?: string | undefined;
   customerId?: string;
   fromDate?: string;
@@ -657,9 +659,12 @@ export async function fetchAuthoritativeCustomerBalances(
 
   if (typeof maybeRpc === "function") {
     try {
-      const res = await maybeRpc.call(client, "get_customer_balances", {
-        _company_id: companyId ?? null,
-      });
+      const request = () => client.rpc("get_customer_balances", { _company_id: companyId ?? null } as never);
+      const query = request();
+      const res = typeof query.range === "function"
+        ? { data: await fetchAll<CustomerBalanceRow>((from, to) =>
+            request().order("customer_id").range(from, to), {pageSize: 500}), error: null }
+        : await query;
       if (!res.error && Array.isArray(res.data)) {
         const balancesMap = new Map<string, number>();
         let totalOpenReceivable = 0;
@@ -851,8 +856,10 @@ export function reconcileDashboardSummaryWithBalances(
   };
 }
 
-export function useCustomerBalances(companyId?: string) {
+export function useCustomerBalances(companyId?: string, enabled = true) {
   return useQuery({
+    enabled,
+    refetchInterval: REALTIME_POLLING_INTERVAL_MS,
     queryKey: ["customer_balances_authoritative", companyId ?? "current"],
     queryFn: async (): Promise<AuthoritativeBalancesResult> => {
       return await fetchAuthoritativeCustomerBalances(companyId, supabase);
@@ -877,12 +884,12 @@ export function useWhatsAppConnection(companyId?: string) {
     enabled: Boolean(companyId),
     queryFn: async (): Promise<Pick<
       WhatsConnection,
-      "id" | "phone_number_id" | "whatsapp_business_account_id" | "status" | "display_phone_number" | "connection_mode"
+      "id" | "phone_number_id" | "whatsapp_business_account_id" | "status" | "display_phone_number"
     > | null> => {
       if (!companyId) return null;
       const { data, error } = await supabase
         .from("whatsapp_connections")
-        .select("id, phone_number_id, whatsapp_business_account_id, status, display_phone_number, connection_mode")
+        .select("id, phone_number_id, whatsapp_business_account_id, status, display_phone_number")
         .eq("company_id", companyId)
         .maybeSingle();
       if (error) throw error;
@@ -1014,6 +1021,7 @@ export function useRealtimeDashboardSync(companyId?: string) {
 
 export function useOrders(options?: OrderQueryOptions) {
   return useQuery({
+    enabled: options?.enabled ?? true,
     refetchInterval: REALTIME_POLLING_INTERVAL_MS,
     refetchIntervalInBackground: false,
     queryKey: [
@@ -1121,6 +1129,7 @@ export function useOrders(options?: OrderQueryOptions) {
 
 export function usePayments(options?: PaymentQueryOptions) {
   return useQuery({
+    enabled: options?.enabled ?? true,
     queryKey: [
       "payments",
       options?.companyId ?? "current",
@@ -1176,34 +1185,18 @@ export function usePayments(options?: PaymentQueryOptions) {
 export function useDashboardData(companyId?: string) {
   const today = isoDay();
   const sevenDaysAgo = isoDay(-6);
-  const monthStart = startOfMonthISO();
-  const windowStart = monthStart < sevenDaysAgo ? monthStart : sevenDaysAgo;
-
+  const enabled = Boolean(companyId);
   const ordersQuery = useOrders({
-    companyId,
-    fromDate: windowStart,
-    toDate: today,
-    includeOpenFiado: true,
-    pageSize: 500,
-    maxPages: 5,
+    companyId, enabled, fromDate: sevenDaysAgo, toDate: today,
+    pageSize: 500, maxPages: Infinity,
   });
-
   const todayPaymentsQuery = usePayments({
-    companyId,
-    fromDate: today,
-    toDate: today,
-    pageSize: 200,
-    maxPages: 2,
+    companyId, enabled, fromDate: today, toDate: today, pageSize: 500, maxPages: Infinity,
   });
-
   const pendingCustomersQuery = useCustomers({
-    companyId,
-    status: ["pendente", "atrasado"],
-    pageSize: 200,
-    maxPages: 2,
+    companyId, enabled, status: ["pendente", "atrasado"], pageSize: 500, maxPages: Infinity,
   });
-
-  const balancesQuery = useCustomerBalances(companyId);
+  const balancesQuery = useCustomerBalances(companyId, enabled);
 
   return {
     orders: ordersQuery.data ?? [],
@@ -1211,8 +1204,9 @@ export function useDashboardData(companyId?: string) {
     pendingCustomers: pendingCustomersQuery.data ?? [],
     authoritativeBalances: balancesQuery.data ?? null,
     rpcBalances: balancesQuery.data?.rows ?? null,
+    isError: ordersQuery.isError || todayPaymentsQuery.isError || balancesQuery.isError || pendingCustomersQuery.isError,
     isLoading:
-      ordersQuery.isLoading || todayPaymentsQuery.isLoading || balancesQuery.isLoading,
+      ordersQuery.isLoading || todayPaymentsQuery.isLoading || balancesQuery.isLoading || pendingCustomersQuery.isLoading,
   };
 }
 

@@ -6,10 +6,7 @@ import {
   handleMetaWebhookPost,
   resetWebhookRateLimiterForTest,
 } from "../routes/api/public/whatsapp/meta-webhook";
-import {
-  extractQrInboundMessage,
-  handleQrWebhookPost,
-} from "../routes/api/public/whatsapp/qr-webhook";
+import { retiredWebhook } from "../routes/api/public/whatsapp/qr-webhook";
 import {
   assertInboundOnlyWhatsAppPolicy,
   sendWhatsAppOutboundMessage,
@@ -23,7 +20,6 @@ import {
 } from "./queries";
 
 const APP_SECRET = "meta_app_secret_m12_test_key_2026";
-const QR_SECRET = "qr_webhook_secret_m12_test_key_2026";
 
 function signMeta(raw: string): string {
   return "sha256=" + createHmac("sha256", APP_SECRET).update(raw).digest("hex");
@@ -258,19 +254,19 @@ describe("Missão 12 — WhatsApp Receptor Inteligente + Integração com Dashbo
     else process.env["GEMINI_API_KEY"] = prevGeminiKey;
   });
 
-  it("QR envia ao Gemini somente o contexto anterior da mesma empresa, instância e conversa", async () => {
+  it("Meta envia ao Gemini somente o contexto anterior da mesma empresa, instância e conversa", async () => {
     const db=createInMemoryMarmitaDb();
-    const row={company_id:db.companyA,phone:"11987654321",phone_number_id:"qr:loja-a",
+    const row={company_id:db.companyA,phone:"11987654321",phone_number_id:"990011223344",
       direction:"outbound",received_at:"2026-12-07T12:00:00Z",body:"Especial de segunda: frango"};
     db.messages.push(row,{...row,company_id:db.companyB,body:"outro restaurante"},
-      {...row,phone:"11911112222",body:"outro cliente"},{...row,phone_number_id:"qr:antiga",body:"outra sessão"},
+      {...row,phone:"11911112222",body:"outro cliente"},{...row,phone_number_id:"990011223345",body:"outra sessão"},
       {...row,received_at:"2026-12-07T14:00:00Z",body:"mensagem futura"});
     let prompt="";
     globalThis.fetch=async (_url,init)=>{
       prompt=String(init?.body);
       return Response.json({candidates:[{content:{parts:[{text:JSON.stringify({eh_pedido:false})}]}}]});
     };
-    await processIncomingMessage(db.supabase,db.companyA,{phone:row.phone,body:"Ainda tem o especial?",externalId:"wa:qr:loja-a:2"},
+    await processIncomingMessage(db.supabase,db.companyA,{phone:row.phone,body:"Ainda tem o especial?",externalId:"wa:990011223344:2"},
       {phone_number_id:row.phone_number_id,received_at:"2026-12-07T13:00:00Z"});
     expect(prompt).toContain(row.body);
     expect(prompt).toContain("Ainda tem o especial?");
@@ -279,13 +275,13 @@ describe("Missão 12 — WhatsApp Receptor Inteligente + Integração com Dashbo
 
   it("liga o complemento de quantidade ao pedido iniciado em outra mensagem", async () => {
     const db = createInMemoryMarmitaDb();
-    const phone = "11987654321", instance = "qr:loja";
+    const phone = "11987654321", instance = "990011223344";
     const meta = { phone_number_id:instance, received_at:"2026-12-07T13:00:00Z" };
     const base = { company_id:db.companyA,phone,phone_number_id:instance };
     db.messages.push({...base,body:"Hoje tem frango especial",direction:"outbound",received_at:"2026-12-07T12:00:00Z"});
     const fragment = "Quero o especial de frango";
     globalThis.fetch = async () => Response.json({candidates:[{content:{parts:[{text:JSON.stringify({eh_pedido:false})}]}}]});
-    await processIncomingMessage(db.supabase,db.companyA,{phone,body:fragment,externalId:"wa:qr:loja:01"},meta);
+    await processIncomingMessage(db.supabase,db.companyA,{phone,body:fragment,externalId:"wa:990011223344:01"},meta);
     expect(db.orders).toHaveLength(0);
     db.messages.push({...base,body:fragment,direction:"inbound",received_at:meta.received_at});
     let prompt = "";
@@ -293,7 +289,7 @@ describe("Missão 12 — WhatsApp Receptor Inteligente + Integração com Dashbo
       prompt = String(init?.body);
       return Response.json({candidates:[{content:{parts:[{text:JSON.stringify({eh_pedido:true,nome:"Carlos",qtd_p:0,qtd_m:2,qtd_g:0,ambiguidade:false})}]}}]});
     };
-    const result = await processIncomingMessage(db.supabase,db.companyA,{phone,body:"Duas médias",externalId:"wa:qr:loja:02"},
+    const result = await processIncomingMessage(db.supabase,db.companyA,{phone,body:"Duas médias",externalId:"wa:990011223344:02"},
       {...meta,received_at:"2026-12-07T13:05:00Z"});
     expect(prompt).toContain(fragment);
     expect(prompt).toContain("Hoje tem frango especial");
@@ -630,64 +626,6 @@ describe("Missão 12 — WhatsApp Receptor Inteligente + Integração com Dashbo
       sendWhatsAppOutboundMessage({ companyId: "c1", to: "5511999999999", text: "Olá" }),
     ).rejects.toThrow(/WHATSAPP_OUTBOUND_DISABLED/);
 
-    // Eventos da loja jamais entram como pedidos de cliente.
-    const outboundIgnored = extractQrInboundMessage({
-      event: "messages.upsert",
-      instance: "marmitaria-01",
-      data: {
-        key: { id: "qr1", remoteJid: "5511999999999@s.whatsapp.net", fromMe: true },
-        message: { conversation: "Pedido confirmado" },
-      },
-    });
-    expect(outboundIgnored).toHaveLength(0);
-
-    const inboundAccepted = extractQrInboundMessage({
-      event: "messages.upsert",
-      instance: "marmitaria-01",
-      data: {
-        key: { id: "qr2", remoteJid: "5511988887777@s.whatsapp.net", fromMe: false },
-        pushName: "João",
-        message: { conversation: "Quero 1 M" },
-      },
-    });
-    expect(inboundAccepted).toHaveLength(1);
-    expect(inboundAccepted[0]!.phoneNumberId).toBe("qr:marmitaria-01");
-
-    const qrPostRes = await handleQrWebhookPost(
-      new Request("https://marmita.test/api/public/whatsapp/qr-webhook", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-qr-webhook-secret": QR_SECRET,
-        },
-        body: JSON.stringify({
-          event: "messages.upsert",
-          instance: "marmitaria-01",
-          data: {
-            key: { id: "qr2", remoteJid: "5511988887777@s.whatsapp.net", fromMe: false },
-            pushName: "João",
-            message: { conversation: "Quero 1 M" },
-          },
-        }),
-      }),
-      {
-        qrSecret: QR_SECRET,
-        supabaseAdmin: createInMemoryMarmitaDb().supabase,
-        enqueueMetaMessagesImpl: (async () => ({
-          enqueuedIds: ["q1"],
-          skippedIds: [],
-          failedIds: [],
-          errors: [],
-        })) as never,
-        scheduleDrainWhatsAppQueueImpl: (async () => ({
-          claimed: 1,
-          processed: 1,
-          failed: 0,
-          workerId: "w-qr",
-        })) as never,
-      },
-    );
-    // O antigo segredo global deixou de ser credencial válida no callback.
-    expect(qrPostRes.status).toBe(401);
+    expect(retiredWebhook().status).toBe(410);
   });
 });

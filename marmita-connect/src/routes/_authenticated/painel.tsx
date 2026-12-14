@@ -66,13 +66,15 @@ const sum = (list: OrderWithCustomer[], f: (o: OrderWithCustomer) => number) =>
   list.reduce((acc, o) => acc + f(o), 0);
 
 function Painel() {
-  const { data: company } = useCompany();
+  const companyQuery = useCompany();
+  const company = companyQuery.data;
   const {
     orders,
     todayPayments,
     pendingCustomers,
     authoritativeBalances,
     isLoading,
+    isError,
   } = useDashboardData(company?.id);
 
   const today = isoDay();
@@ -142,6 +144,9 @@ function Painel() {
     month: "short",
     timeZone: "America/Sao_Paulo",
   }).format(new Date());
+
+  if (companyQuery.isError || isError) return <p role="alert">Não foi possível carregar os indicadores da marmitaria.</p>;
+  if (!company || isLoading || !authoritativeBalances) return <p role="status">Carregando os indicadores…</p>;
 
   return (
     <div className={styles["dashboard"]}>
