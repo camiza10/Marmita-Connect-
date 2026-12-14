@@ -2,7 +2,7 @@
 
 ## Conectar a primeira marmitaria
 
-Entre como administrador e abra **WhatsApp → Integração do WhatsApp Business → Conectar pela Meta**. No Facebook Login for Business, escolha a conta empresarial e o número que já usa no WhatsApp Business. A Meta determina a elegibilidade para Coexistência e apresenta o QR Code quando o fluxo oficial o exige. O aplicativo só salva o vínculo depois de verificar na Graph API a conta empresarial (WABA), o número, o acesso do usuário do sistema e a inscrição para receber eventos.
+Entre como administrador e abra **Mensagens → Integração do WhatsApp Business → Conectar pela Meta**. No Facebook Login for Business, escolha a conta empresarial e o número que já usa no WhatsApp Business. A Meta determina a elegibilidade para Coexistência e apresenta o QR Code quando o fluxo oficial o exige. O aplicativo só salva o vínculo depois de verificar na Graph API a conta empresarial (WABA), o número, o acesso do usuário do sistema e a inscrição para receber eventos.
 
 O proprietário envia o cardápio manualmente. O evento oficial `messages` traz o pedido do cliente para a fila e para o interpretador Gemini. O evento `smb_message_echoes` identifica o que a marmitaria enviou pelo WhatsApp Business. Um `OK` ou `OKK` avulso, reconhecido pelas regras financeiras existentes, confirma a venda como paga ou fiada. O processo confere empresa, conta, número comercial, contato e duplicidade. Os demais textos da marmitaria servem de contexto. O aplicativo não envia mensagens ao cliente.
 

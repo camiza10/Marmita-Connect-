@@ -61,21 +61,8 @@ export const Route = createFileRoute("/_authenticated/whatsapp")({
     ],
   }),
   loader: () => isWhatsAppQueueBlocked(),
-  component: WhatsAppPage,
+  component: Mensagens,
 });
-
-function WhatsAppPage() {
-  const blocked = Route.useLoaderData();
-  if (blocked) {
-    return (
-      <section id="integracao-whatsapp" className="space-y-2">
-        <h1 className="text-2xl font-semibold">Integração oficial do WhatsApp Business</h1>
-        <p>{sharedQueueMessage}</p>
-      </section>
-    );
-  }
-  return <Mensagens />;
-}
 
 const statusLabel: Record<string, string> = {
   aguardando: "Na fila",
@@ -226,16 +213,20 @@ type ReviewState = {
 };
 
 function Mensagens() {
-  const { data: messages = [], isLoading } = useMessages();
+  const queueBlocked = Route.useLoaderData();
   const { data: company } = useCompany();
+  const inboxEnabled = !queueBlocked && Boolean(company?.id);
+  const { data: messages = [], isLoading } = useMessages(company?.id, inboxEnabled);
   const { data: customers = [] } = useCustomers({
     companyId: company?.id,
+    enabled: inboxEnabled,
     page: 0,
     pageSize: 500,
     maxPages: 2,
   });
   const { data: awaitingOrders = [] } = useOrders({
     companyId: company?.id,
+    enabled: inboxEnabled,
     financialState: "aguardando_classificacao",
     excludeCancelled: true,
     page: 0,
@@ -555,7 +546,7 @@ function Mensagens() {
 
   return (
     <div className="space-y-5 px-4 pt-5 pb-8">
-      <section className="panel p-4">
+      <fieldset className="panel min-w-0 p-4" disabled={queueBlocked}>
         <h1 className="font-display text-xl">Tabela de preços</h1>
         <p className="mt-1 text-[12px] text-muted-foreground">
           O valor de cada venda é calculado pelo sistema com estes preços — a IA nunca calcula
@@ -602,10 +593,18 @@ function Mensagens() {
         <Button className="mt-3 w-full" variant="secondary" onClick={savePrices}>
           Salvar preços
         </Button>
-      </section>
+      </fieldset>
 
-      <WhatsAppConnection companyId={company?.id} />
+      {queueBlocked ? (
+        <section id="integracao-whatsapp" className="panel space-y-3 p-4">
+          <h2 className="font-display text-lg">Integração do WhatsApp Business</h2>
+          <p role="status">{sharedQueueMessage}</p>
+        </section>
+      ) : (
+        <WhatsAppConnection companyId={company?.id} />
+      )}
 
+      {!queueBlocked && <>
       <section className="panel p-4">
         <div className="flex items-center gap-2">
           <Sparkles className="size-4 text-gilt" />
@@ -957,6 +956,7 @@ function Mensagens() {
             ))}
         </DialogContent>
       </Dialog>
+      </>}
     </div>
   );
 }

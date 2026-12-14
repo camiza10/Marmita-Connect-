@@ -1210,21 +1210,25 @@ export function useDashboardData(companyId?: string) {
   };
 }
 
-export function useMessages() {
+export function useMessages(companyId: string | undefined, enabled: boolean) {
   return useQuery({
+    enabled: enabled && Boolean(companyId),
     refetchInterval: REALTIME_POLLING_INTERVAL_MS,
     refetchIntervalInBackground: false,
-    queryKey: ["messages"],
+    queryKey: ["messages", companyId],
     queryFn: async (): Promise<WhatsMessage[]> => {
+      if (!companyId) return [];
       const { data, error } = await supabase
         .from("whatsapp_messages")
         .select("*, orders(total, financial_state, paid)")
+        .eq("company_id", companyId)
         .order("created_at", { ascending: false })
         .limit(100);
       if (error) {
         const fallback = await supabase
           .from("whatsapp_messages")
           .select("*, orders(total, paid)")
+          .eq("company_id", companyId)
           .order("created_at", { ascending: false })
           .limit(100);
         if (fallback.error) throw fallback.error;
