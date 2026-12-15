@@ -256,7 +256,7 @@ try {
         const metric = page
           .getByText("Faturamento confirmado", { exact: true })
           .locator("..");
-        assert.match(await metric.innerText(), /67,00/);
+        await metric.getByText(/R\$\s*67,00/).waitFor();
         const originalFrom = await page
           .getByLabel("De", { exact: true })
           .inputValue();
