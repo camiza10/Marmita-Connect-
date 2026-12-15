@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { readFile, readdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { classifyWithPersistence, type FinancialCommit } from "../src/lib/financial-persistence";
 import type { FinancialContext } from "../src/lib/financial-command";
@@ -60,7 +62,9 @@ async function row(id: string) { const [r] = await sql`SELECT * FROM orders WHER
 (enabled ? describe : describe.skip)("isolated PostgreSQL financial infrastructure (real SQL, synthetic auth)", () => {
   beforeAll(async () => {
     const [proof] = await sql`SELECT current_setting('data_directory') AS directory, inet_server_addr() AS address`;
-    expect(proof.directory).toMatch(/^\/tmp\/marmita-postgres-[a-zA-Z0-9]+\/data$/);
+    expect(dirname(dirname(proof.directory))).toBe(tmpdir());
+    expect(basename(dirname(proof.directory))).toMatch(/^marmita-postgres-[a-zA-Z0-9]+$/);
+    expect(basename(proof.directory)).toBe("data");
     expect(proof.directory).toBe(process.env["MARMITA_TEST_PG_DIR"]);
     expect(proof.address).toBe("127.0.0.1");
     const [fresh] = await sql`SELECT to_regclass('public.companies') AS existing`;
@@ -173,6 +177,41 @@ async function row(id: string) { const [r] = await sql`SELECT * FROM orders WHER
     const c=await newCustomer(),p=await pending(c); await classify(p.id,'OKK'); await payment(c,174);
     expect(await row(p.id)).toMatchObject({financial_state:'fiado',paid:true,settled_by_payment:true,total:'174.00'});
   });
+  it("OK e dois OKK do mesmo contato acumulam só o fiado, preservam o histórico e permitem duas baixas sem duplicar", async () => {
+    const id = await newCustomer();
+    async function confirm(command: "OK" | "OKK") {
+      const order = await pending(id);
+      const event = randomUUID();
+      const echo = () => sql`SELECT financial_classify_by_echo(${companyA},${id},${order.id},${event},${command},now(),true,'CONFIRMACAO_VALIDADA') AS result`;
+      expect((await echo())[0].result.outcome).toBe("classified");
+      expect((await echo())[0].result.outcome).toBe("duplicate");
+    }
+    async function openBalance() {
+      const rows = await asUser(userA, tx => tx`SELECT balance FROM get_customer_balances(${companyA}) WHERE customer_id=${id}`);
+      return Number(rows[0]?.balance ?? 0);
+    }
+    await confirm("OK");
+    expect(await openBalance()).toBe(0);
+    await confirm("OKK");
+    await confirm("OKK");
+    expect(await openBalance()).toBe(348);
+    const key = randomUUID();
+    await payment(id, 48, key);
+    await payment(id, 48, key);
+    expect(await openBalance()).toBe(300);
+    await payment(id, 300);
+    expect(await openBalance()).toBe(0);
+    const purchases = await asUser(userA, tx => tx`SELECT order_date, qty_p, qty_m, qty_g, total, paid FROM orders WHERE customer_id=${id} AND financial_state='fiado'`);
+    expect(purchases).toHaveLength(2);
+    for (const o of purchases) {
+      expect(o.order_date).toBeTruthy();
+      expect([o.qty_p, o.qty_m, o.qty_g, Number(o.total), o.paid]).toEqual([3, 0, 6, 174, true]);
+    }
+    const receipts = await asUser(userA, tx => tx`SELECT amount FROM payments WHERE customer_id=${id} ORDER BY amount`);
+    expect(receipts.map(p => Number(p.amount))).toEqual([48, 300]);
+    expect(await asUser(userB, tx => tx`SELECT id FROM payments WHERE customer_id=${id}`)).toHaveLength(0);
+  });
+
   it("concurrent payments preserve sum and leave pending untouched", async () => {
     const c=await newCustomer(),p=await pending(c),old=await legacy(c,100); await Promise.all([payment(c,40),payment(c,60)]);
     const [sum] = await sql`SELECT sum(amount) AS n FROM payments WHERE customer_id=${c}`;

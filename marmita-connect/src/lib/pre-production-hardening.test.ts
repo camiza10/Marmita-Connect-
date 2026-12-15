@@ -73,12 +73,11 @@ describe("Hardening Pré-Produção — 1. Gatilho Financeiro (Constraint Trigge
 
     expect(pedidosCode).not.toContain('.from("orders").insert');
     expect(pedidosCode).not.toContain('.from("orders").update');
-    expect(pedidosCode).toContain("_financial_state: draft.condition");
+    expect(pedidosCode).toContain('redirect({ to: "/painel"');
 
     expect(whatsappCode).not.toContain('.from("orders").insert');
-    expect(whatsappCode).toContain('_financial_state: "aguardando_classificacao"');
-    expect(whatsappCode).toContain("_whatsapp_message_id: review.id");
-    expect(whatsappCode).toContain("_event_id: review.id");
+    expect(whatsappCode).not.toContain("create_manual_or_reviewed_order");
+    expect(whatsappCode).not.toContain("interpretMessage");
 
     expect(webhookWorkerCode).toContain("_batch_size: limit");
     expect(interpretCode).toContain("_creation_event: creationEventUuid");

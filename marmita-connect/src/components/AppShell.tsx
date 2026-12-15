@@ -4,8 +4,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   LayoutGrid,
   MessageCircle,
-  ClipboardList,
-  Users,
   Wallet,
   BarChart3,
   Moon,
@@ -25,9 +23,7 @@ import dashboard from "./Dashboard.module.css";
 
 const nav = [
   { to: "/painel", label: "Painel", icon: LayoutGrid },
-  { to: "/whatsapp", label: "Mensagens", icon: MessageCircle },
-  { to: "/pedidos", label: "Pedidos", icon: ClipboardList },
-  { to: "/clientes", label: "Clientes", icon: Users },
+  { to: "/whatsapp", label: "WhatsApp", icon: MessageCircle },
   { to: "/fiado", label: "Fiado", icon: Wallet },
   { to: "/relatorios", label: "Relatórios", icon: BarChart3 },
 ] as const;

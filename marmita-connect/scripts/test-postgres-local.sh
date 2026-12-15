@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Cluster descartável. Nunca lê DATABASE_URL ou uma conexão externa.
-qr_pg_dir=$(mktemp -d /tmp/marmita-postgres-XXXXXXXX)
+qr_pg_dir=$(mktemp -d "${TMPDIR:-/tmp}/marmita-postgres-XXXXXXXX")
 qr_pg_password=$(openssl rand -hex 32)
 printf '%s\n' "$qr_pg_password" > "$qr_pg_dir/password"
 chmod 600 "$qr_pg_dir/password"

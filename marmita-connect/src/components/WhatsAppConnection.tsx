@@ -9,11 +9,14 @@ import {
   disconnectWhatsAppNumber,
 } from "@/lib/whatsapp.functions";
 import { loadMetaSdk, openMetaSignup } from "@/lib/meta-signup";
+import { sharedQueueMessage } from "@/lib/whatsapp-environment";
 import { useWhatsAppConnection } from "@/lib/queries";
 
 export function WhatsAppConnection({
   companyId,
+  queueBlocked,
 }: {
+  queueBlocked: boolean;
   companyId?: string | undefined;
 }) {
   const { data: connection, isError: connectionError } =
@@ -24,7 +27,7 @@ export function WhatsAppConnection({
   const disconnect = useServerFn(disconnectWhatsAppNumber);
   const signup = useQuery({
     queryKey: ["meta_signup", companyId],
-    enabled: !!companyId,
+    enabled: !!companyId && !queueBlocked,
     queryFn: () => settings(),
     retry: false,
   });
@@ -33,7 +36,7 @@ export function WhatsAppConnection({
     typeof window !== "undefined" && config?.origin === window.location.origin;
   const sdk = useQuery({
     queryKey: ["meta_sdk", config?.appId, config?.version],
-    enabled: !!config && sameOrigin,
+    enabled: !queueBlocked && !!config && sameOrigin,
     queryFn: () => loadMetaSdk(config!.appId, config!.version),
     staleTime: Infinity,
     retry: false,
@@ -51,6 +54,7 @@ export function WhatsAppConnection({
 
   async function act(remove: boolean) {
     if (
+      queueBlocked ||
       busy ||
       attempt.current ||
       !companyId ||
@@ -96,6 +100,11 @@ export function WhatsAppConnection({
   return (
     <section id="integracao-whatsapp" className="panel space-y-3 p-4">
       <h2 className="font-display text-lg">Integração do WhatsApp Business</h2>
+      {!official &&
+        !legacy &&
+        !connectionError &&
+        companyId &&
+        connection !== undefined && <p>WhatsApp desconectado.</p>}
       {official && (
         <p>
           Número vinculado à Meta ·{" "}
@@ -108,16 +117,25 @@ export function WhatsAppConnection({
           número pela Meta.
         </p>
       )}
-      {connectionError ? (
+      {queueBlocked ? (
+        <p role="status">{sharedQueueMessage}</p>
+      ) : connectionError ? (
         <p>Não foi possível consultar o vínculo.</p>
       ) : signup.isError ? (
         <p>{signup.error.message}</p>
       ) : signup.isPending ? (
         <p>Consultando permissões…</p>
       ) : official || legacy ? (
-        <Button variant="outline" disabled={busy} onClick={() => act(true)}>
-          Desvincular do Marmita Connect
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {official && config && sameOrigin && (
+            <Button disabled={busy || !sdk.data} onClick={() => act(false)}>
+              Reconectar pela Meta
+            </Button>
+          )}
+          <Button variant="outline" disabled={busy} onClick={() => act(true)}>
+            Desconectar
+          </Button>
+        </div>
       ) : !config ? (
         <p>
           O cadastro oficial depende da configuração do aplicativo Meta neste
@@ -133,7 +151,11 @@ export function WhatsAppConnection({
           </p>
           {sdk.isError && <p>{sdk.error.message}</p>}
           <Button disabled={busy || !sdk.data} onClick={() => act(false)}>
-            {busy ? "Aguardando a Meta…" : "Conectar pela Meta"}
+            {busy
+              ? "Aguardando a Meta…"
+              : connection?.status === "inativo"
+                ? "Reconectar pela Meta"
+                : "Conectar pela Meta"}
           </Button>
         </>
       )}

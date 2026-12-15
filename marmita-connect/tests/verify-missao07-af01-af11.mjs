@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import ts from "typescript";
 import { createHmac, createHash } from "node:crypto";
 import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { resolve, join, extname } from "node:path";
@@ -13,7 +14,7 @@ import { createRequire } from "node:module";
  *    `evaluateWebhookEventTimestamp`, `checkWebhookRateLimitDistributed`, `triggerDurableQueueProcessing`,
  *    `handleMetaWebhookPost`) e `src/lib/whatsapp-webhook.server.ts` (`enqueueMetaMessages`,
  *    `enqueueMetaBusinessEchoes`, `runBoundedLanes`, `reconcileRedeliveredWebhookMessageSafe`)
- *    transpiladas em memória via `@babel/core` + `@babel/preset-typescript`.
+ *    transpiladas em memória com o compilador TypeScript do projeto.
  *  - Verificação de transpilação/AST de todos os arquivos `.ts` e `.tsx` em `src/`, garantindo
  *    ausência de `echo.phoneNumberId` (TS2339) ou erros sintáticos/estruturais.
  *  - AUD-07.3-02 (P0): `public.financial_register_payment` (`SECURITY INVOKER`) +
@@ -29,11 +30,14 @@ import { createRequire } from "node:module";
 
 const ROOT = process.cwd();
 const requireFromRoot = createRequire(import.meta.url);
-let babel = null;
-try {
-  babel = requireFromRoot("/usr/share/nodejs/@babel/core");
-} catch {
-  babel = null;
+function transpile(source, fileName) {
+  const result = ts.transpileModule(source, {
+    fileName, reportDiagnostics: true,
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+  });
+  const errors = result.diagnostics.filter(d => d.category === ts.DiagnosticCategory.Error);
+  assert.deepEqual(errors.map(d => ts.flattenDiagnosticMessageText(d.messageText, "\n")), []);
+  return result.outputText;
 }
 
 let passed = 0;
@@ -213,14 +217,12 @@ function createZodShim() {
 }
 
 function loadProductionTypeScriptModules() {
-  if (!babel) {
-    throw new Error("@babel/core não disponível para transpilar módulos TypeScript");
-  }
-
   const moduleCache = new Map();
   const zodShim = createZodShim();
 
   const fileMap = {
+    "@/lib/whatsapp-environment": resolve(ROOT, "src/lib/whatsapp-environment.ts"),
+    "./whatsapp-environment": resolve(ROOT, "src/lib/whatsapp-environment.ts"),
     "@/lib/format": resolve(ROOT, "src/lib/format.ts"),
     "./format": resolve(ROOT, "src/lib/format.ts"),
     "@/lib/financial-command": resolve(ROOT, "src/lib/financial-command.ts"),
@@ -256,14 +258,10 @@ function loadProductionTypeScriptModules() {
       return moduleCache.get(targetPath).exports;
     }
     const src = readFileSync(targetPath, "utf8");
-    const transpiled = babel.transformSync(src, {
-      filename: targetPath,
-      presets: [["/usr/share/nodejs/@babel/preset-typescript", { allExtensions: true }]],
-      plugins: ["/usr/share/nodejs/babel-plugin-dynamic-import-node", "/usr/share/nodejs/@babel/plugin-transform-modules-commonjs"],
-    });
+    const transpiled = transpile(src, targetPath);
     const mod = { exports: {} };
     moduleCache.set(targetPath, mod);
-    const fn = new Function("exports", "require", "module", transpiled.code);
+    const fn = new Function("exports", "require", "module", transpiled);
     fn(mod.exports, customRequire, mod);
     return mod.exports;
   }
@@ -1509,7 +1507,7 @@ await runTest(
 
 await runTest(
   "TS-AST-ALL-FILES",
-  "Transpila todos os arquivos .ts e .tsx de src/ via @babel/preset-typescript + @babel/preset-react sem erros de sintaxe ou referências inválidas",
+  "Transpila todos os arquivos .ts e .tsx de src/ com o compilador TypeScript do projeto sem erros de sintaxe ou referências inválidas",
   async () => {
     function walkFiles(dir, acc = []) {
       for (const entry of readdirSync(dir)) {
@@ -1529,13 +1527,7 @@ await runTest(
 
     for (const file of srcFiles) {
       const code = readFileSync(file, "utf8");
-      const out = babel.transformSync(code, {
-        filename: file,
-        presets: [
-          ["/usr/share/nodejs/@babel/preset-typescript", { isTSX: file.endsWith(".tsx"), allExtensions: true }],
-        ],
-      });
-      assert.ok(out && typeof out.code === "string" && out.code.length > 0, `Falha ao transpilar ${file}`);
+      if (!file.endsWith(".d.ts")) assert.equal(typeof transpile(code, file), "string");
     }
   },
 );
@@ -1702,14 +1694,8 @@ await runTest(
     assert.ok(clientSrc.includes("SUPABASE_CONFIG_MISSING"), "client.ts deve sinalizar SUPABASE_CONFIG_MISSING");
     assert.ok(clientSrc.includes("SUPABASE_URL_INVALID"), "client.ts deve sinalizar SUPABASE_URL_INVALID");
 
-    const authErrCode = babel.transformSync(
-      readFileSync(resolve(ROOT, "src/lib/auth-errors.ts"), "utf8"),
-      {
-        filename: resolve(ROOT, "src/lib/auth-errors.ts"),
-        presets: [["/usr/share/nodejs/@babel/preset-typescript", { isTSX: false, allExtensions: true }]],
-        plugins: ["/usr/share/nodejs/@babel/plugin-transform-modules-commonjs"],
-      },
-    ).code;
+    const authFile = resolve(ROOT, "src/lib/auth-errors.ts");
+    const authErrCode = transpile(readFileSync(authFile, "utf8"), authFile);
     const authErrMod = {};
     new Function("exports", authErrCode)(authErrMod);
     assert.ok(

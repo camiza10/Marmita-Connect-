@@ -32,13 +32,6 @@ export type Customer = Database["public"]["Tables"]["customers"]["Row"];
 export type Order = Database["public"]["Tables"]["orders"]["Row"] & FinancialFields;
 export type Payment = Database["public"]["Tables"]["payments"]["Row"];
 export type Company = Database["public"]["Tables"]["companies"]["Row"];
-export type WhatsMessage = Database["public"]["Tables"]["whatsapp_messages"]["Row"] & {
-  orders?: {
-    total: number;
-    financial_state?: "aguardando_classificacao" | "pago" | "fiado" | null;
-    paid?: boolean;
-  } | null;
-};
 export type WhatsConnection = Database["public"]["Tables"]["whatsapp_connections"]["Row"];
 export type OrderWithCustomer = Order & { customers: Pick<Customer, "name" | "phone"> | null };
 
@@ -1208,35 +1201,6 @@ export function useDashboardData(companyId?: string) {
     isLoading:
       ordersQuery.isLoading || todayPaymentsQuery.isLoading || balancesQuery.isLoading || pendingCustomersQuery.isLoading,
   };
-}
-
-export function useMessages(companyId: string | undefined, enabled: boolean) {
-  return useQuery({
-    enabled: enabled && Boolean(companyId),
-    refetchInterval: REALTIME_POLLING_INTERVAL_MS,
-    refetchIntervalInBackground: false,
-    queryKey: ["messages", companyId],
-    queryFn: async (): Promise<WhatsMessage[]> => {
-      if (!companyId) return [];
-      const { data, error } = await supabase
-        .from("whatsapp_messages")
-        .select("*, orders(total, financial_state, paid)")
-        .eq("company_id", companyId)
-        .order("created_at", { ascending: false })
-        .limit(100);
-      if (error) {
-        const fallback = await supabase
-          .from("whatsapp_messages")
-          .select("*, orders(total, paid)")
-          .eq("company_id", companyId)
-          .order("created_at", { ascending: false })
-          .limit(100);
-        if (fallback.error) throw fallback.error;
-        return (fallback.data ?? []) as WhatsMessage[];
-      }
-      return (data ?? []) as WhatsMessage[];
-    },
-  });
 }
 
 export function whatsappLink(phone: string, text: string) {

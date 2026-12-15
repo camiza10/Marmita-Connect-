@@ -312,13 +312,6 @@ function Painel() {
         <section className={styles["sheet"]}>
           <div className={styles["sectionHeading"]}>
             <h2>Pedidos recentes</h2>
-            <Link
-              to="/pedidos"
-              className={styles["more"]}
-              aria-label="Ver todos os pedidos"
-            >
-              <ArrowRight size={18} />
-            </Link>
           </div>
           {isLoading && <p className={styles["empty"]}>Carregando pedidos…</p>}
           {!isLoading && todayOrders.length === 0 && (
