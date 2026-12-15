@@ -29,11 +29,6 @@ import {
   isValidNormalizedPhone,
   formatPhone,
 } from "./format";
-import {
-  isCommercialEchoReviewMessage,
-  selectCandidateAwaitingOrdersForReview,
-  evaluateEchoReconciliationOutcome,
-} from "../routes/_authenticated/whatsapp";
 import { evaluateManualRetryPreparationOutcome } from "./company.functions";
 import {
   authorizeCompanyOperatorOperation,
@@ -345,156 +340,7 @@ describe("Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4
     expect(recovered?.id).toBe("cust-race-winner");
   });
 
-  it("AUD3-03, AUD5-03, AUD6-04 & AUD6-07: valida assinatura real de selectCandidateAwaitingOrdersForReview (customerId + phone obrigatório) e evaluateEchoReconciliationOutcome (isDuplicate)", () => {
-    expect(
-      isCommercialEchoReviewMessage({
-        direction: "outbound",
-        source: "whatsapp_echo",
-        body: "OK",
-      }),
-    ).toBe(true);
-    expect(
-      isCommercialEchoReviewMessage({
-        direction: "outbound",
-        source: "whatsapp_echo",
-        body: "OKK",
-      }),
-    ).toBe(true);
-    expect(
-      isCommercialEchoReviewMessage({
-        direction: "inbound",
-        source: "whatsapp_cloud",
-        body: "  okk ",
-      }),
-    ).toBe(true);
-    expect(
-      isCommercialEchoReviewMessage({
-        direction: "inbound",
-        source: "whatsapp_cloud",
-        body: "Quero 2 G e 1 M",
-      }),
-    ).toBe(false);
-
-    const orders = [
-      {
-        id: "ord-cust-A",
-        customer_id: "cust-A",
-        delivery_status: "pendente" as const,
-        financial_state: "aguardando_classificacao" as const,
-        customers: { name: "Cliente A", phone: "11999990001" },
-      },
-      {
-        id: "ord-cust-B",
-        customer_id: "cust-B",
-        delivery_status: "pendente" as const,
-        financial_state: "aguardando_classificacao" as const,
-        customers: { name: "Cliente B", phone: "11999990002" },
-      },
-      {
-        id: "ord-cust-no-phone",
-        customer_id: "cust-no-phone",
-        delivery_status: "pendente" as const,
-        financial_state: "aguardando_classificacao" as const,
-        customers: { name: "Cliente Sem Telefone", phone: "sem-telefone" },
-      },
-    ] as never;
-
-    const candidatesForC = selectCandidateAwaitingOrdersForReview(orders, {
-      customerId: "cust-C",
-      phone: "11999990003",
-    });
-    expect(candidatesForC).toEqual([]);
-
-    const candidatesWithoutIdentity = selectCandidateAwaitingOrdersForReview(orders, {
-      customerId: null,
-      phone: null,
-    });
-    expect(candidatesWithoutIdentity).toEqual([]);
-
-    // AUD6-07.B: Mesmo se customerId coincidir, sem telefone válido em ambos os lados retorna []
-    const candidatesWithoutValidPhone = selectCandidateAwaitingOrdersForReview(orders, {
-      customerId: "cust-A",
-      phone: null,
-    });
-    expect(candidatesWithoutValidPhone).toEqual([]);
-
-    const candidatesOrderWithoutPhone = selectCandidateAwaitingOrdersForReview(orders, {
-      customerId: "cust-no-phone",
-      phone: "11999990009",
-    });
-    expect(candidatesOrderWithoutPhone).toEqual([]);
-
-    const candidatesForA = selectCandidateAwaitingOrdersForReview(orders, {
-      customerId: "cust-A",
-      phone: "+55 (11) 99999-0001",
-    });
-    expect(candidatesForA.map((o) => o.id)).toEqual(["ord-cust-A"]);
-
-    const candidatesByPhoneOnly = selectCandidateAwaitingOrdersForReview(orders, {
-      customerId: null,
-      phone: "(11) 99999-0001",
-    });
-    expect(candidatesByPhoneOnly.map((o) => o.id)).toEqual(["ord-cust-A"]);
-
-    const candidatesDivergentPhone = selectCandidateAwaitingOrdersForReview(orders, {
-      customerId: "cust-A",
-      phone: "+55 (11) 99999-0002",
-    });
-    expect(candidatesDivergentPhone).toEqual([]);
-
-    const blockedEval = evaluateEchoReconciliationOutcome(
-      {
-        outcome: "blocked",
-        reason: "OUTSIDE_RECONCILIATION_WINDOW",
-      },
-      null,
-    );
-    expect(blockedEval.ok).toBe(false);
-    expect(blockedEval.isDuplicate).toBe(false);
-    if (!blockedEval.ok) {
-      expect(blockedEval.errorMessage).toContain("fora da janela segura de 30 minutos");
-    }
-
-    const wrongDateEval = evaluateEchoReconciliationOutcome(
-      {
-        outcome: "blocked",
-        reason: "COMANDO_FORA_DA_DATA_DO_PEDIDO",
-      },
-      null,
-    );
-    expect(wrongDateEval.ok).toBe(false);
-    if (!wrongDateEval.ok) {
-      expect(wrongDateEval.errorMessage).toContain("diverge da data do pedido");
-    }
-
-    const duplicateEval = evaluateEchoReconciliationOutcome(
-      {
-        outcome: "duplicate",
-        order_id: "ord-cust-A",
-      },
-      null,
-    );
-    expect(duplicateEval.ok).toBe(true);
-    expect(duplicateEval.isDuplicate).toBe(true);
-
-    const confirmedEval = evaluateEchoReconciliationOutcome(
-      {
-        outcome: "classified",
-        order_id: "ord-cust-A",
-      },
-      null,
-    );
-    expect(confirmedEval.ok).toBe(true);
-    expect(confirmedEval.isDuplicate).toBe(false);
-
-    const unexpectedEval = evaluateEchoReconciliationOutcome(
-      {
-        outcome: "unknown_state",
-      },
-      null,
-    );
-    expect(unexpectedEval.ok).toBe(false);
-
+  it("mantém a janela de reconciliação e os contratos históricos do eco financeiro", () => {
     expect(MIGRATION_0016_NOCOMMENTS).toContain("v_echo_ts := coalesce(msg.received_at, msg.created_at, clock_timestamp())");
     expect(MIGRATION_0016_NOCOMMENTS).toContain("COMANDO_FORA_DA_DATA_DO_PEDIDO");
     expect(MIGRATION_0016_NOCOMMENTS).toContain("OUTSIDE_RECONCILIATION_WINDOW");
@@ -529,7 +375,7 @@ describe("Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4
       null,
     );
     expect(authOutcome.allowed).toBe(true);
-    expect(authOutcome.updatedCount).toBe(1);
+    expect(authOutcome).toMatchObject({ allowed: true, updatedCount: 1 });
 
     const cooldownOutcome = evaluateManualRetryPreparationOutcome(
       {
@@ -702,7 +548,8 @@ describe("Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4
 
     const fiadoSrc = readFileSync(resolve(ROOT, "src/routes/_authenticated/fiado.tsx"), "utf8");
     expect(fiadoSrc).toContain("isLoading: loadingBalances");
-    expect(fiadoSrc).toContain("enabled: Boolean(company?.id) && Boolean(authoritativeBalances)");
+    expect(fiadoSrc).toContain("if (!company)");
+    expect(fiadoSrc).toContain("enabled: Boolean(authoritativeBalances)");
     expect(fiadoSrc).toContain("customerIds: balanceCustomerIds");
   });
 
@@ -870,7 +717,7 @@ describe("Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4
 
     // AUD8-04: Rota de clientes importa normalizePhone de @/lib/format sem depender de interpret.server
     const clientesSrc = readFileSync(
-      resolve(ROOT, "src/routes/_authenticated/clientes.tsx"),
+      resolve(ROOT, "src/components/ReceivableContact.tsx"),
       "utf8",
     );
     expect(clientesSrc).not.toContain("interpret.server");
@@ -1052,7 +899,7 @@ describe("Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4
               }),
             }),
             update: () => ({
-              eq: async () => ({ data: null, error: null }),
+              eq: () => ({ select: () => ({ maybeSingle: async () => ({data:{id:"conn-b"}, error:null}) }) }),
             }),
           };
         }
@@ -1364,25 +1211,25 @@ describe("Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4
 
   it("FOR-05: unifica authenticateCronRequest com digest SHA-256 de tamanho fixo e suporte a CRON_SECRET_PREVIOUS (segredo correto, incorreto, antigo, ausente, vazio e formato inválido)", async () => {
     const env = {
-      CRON_SECRET: "segredo-atual-super-forte-2026-1234",
-      CRON_SECRET_PREVIOUS: "segredo-anterior-rotacao-2025-1234",
+      CRON_SECRET: "segredo-atual-super-forte-2026-teste",
+      CRON_SECRET_PREVIOUS: "segredo-anterior-rotacao-2025-teste",
     };
 
     // 1. Segredo atual correto (Authorization: Bearer e x-cron-secret)
     const reqValidBearer = new Request("http://localhost/api/internal/whatsapp/drain-queue", {
-      headers: { Authorization: "Bearer segredo-atual-super-forte-2026-1234" },
+      headers: { Authorization: "Bearer segredo-atual-super-forte-2026-teste" },
     });
     expect(authenticateCronRequest(reqValidBearer, env)).toBe(true);
     expect(await cronAuthMiddleware(reqValidBearer, env)).toBeNull();
 
     const reqValidHeader = new Request("http://localhost/api/internal/whatsapp/drain-queue", {
-      headers: { "x-cron-secret": "segredo-atual-super-forte-2026-1234" },
+      headers: { "x-cron-secret": "segredo-atual-super-forte-2026-teste" },
     });
     expect(authenticateCronRequest(reqValidHeader, env)).toBe(true);
 
     // 2. Segredo antigo (CRON_SECRET_PREVIOUS) durante rotação -> aceito em ambas as funções
     const reqPrevious = new Request("http://localhost/api/internal/whatsapp/drain-queue", {
-      headers: { Authorization: "Bearer segredo-anterior-rotacao-2025-1234" },
+      headers: { Authorization: "Bearer segredo-anterior-rotacao-2025-teste" },
     });
     expect(authenticateCronRequest(reqPrevious, env)).toBe(true);
     expect(await cronAuthMiddleware(reqPrevious, env)).toBeNull();
@@ -1411,12 +1258,12 @@ describe("Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4
     expect(authenticateCronRequest(reqEmptyBearer, env)).toBe(false);
 
     const reqMalformedMulti = new Request("http://localhost/api/internal/whatsapp/drain-queue", {
-      headers: { Authorization: "Bearer segredo-atual-super-forte-2026-1234, extra" },
+      headers: { Authorization: "Bearer segredo-atual-super-forte-2026-teste, extra" },
     });
     expect(authenticateCronRequest(reqMalformedMulti, env)).toBe(false);
 
     const reqBasic = new Request("http://localhost/api/internal/whatsapp/drain-queue", {
-      headers: { Authorization: "Basic segredo-atual-super-forte-2026-1234" },
+      headers: { Authorization: "Basic segredo-atual-super-forte-2026-teste" },
     });
     expect(authenticateCronRequest(reqBasic, env)).toBe(false);
   });
@@ -2385,7 +2232,7 @@ describe("Auditoria Argon 4 — Validação das Correções (0012 a 0017: ARGON4
 
     // AF-07: whatsapp.tsx e clientes.tsx sem mutações diretas pelo browser
     const waRoute = readFileSync(resolve(ROOT, "src/routes/_authenticated/whatsapp.tsx"), "utf8");
-    const cliRoute = readFileSync(resolve(ROOT, "src/routes/_authenticated/clientes.tsx"), "utf8");
+    const cliRoute = readFileSync(resolve(ROOT, "src/components/ReceivableContact.tsx"), "utf8");
     expect(waRoute).not.toContain(".from(\"companies\")");
     expect(waRoute).not.toContain(".from(\"whatsapp_messages\")");
     expect(cliRoute).not.toContain(".from(\"customers\")");

@@ -52,14 +52,7 @@ for cmd in node npm psql pg_dump pg_restore sha256sum mkfifo curl; do
   fi
 done
 
-if ! node -e '
-const [major, minor] = process.versions.node.split(".").map(Number);
-if (major < 22 || (major === 22 && minor < 12)) {
-  console.error(`[ERRO] Node.js v${process.versions.node} detectado. O projeto exige Node.js >= 22.12.0 (conforme package.json).`);
-  process.exit(1);
-}
-console.log(`[OK] Node.js v${process.versions.node} compatível (>= 22.12.0).`);
-'; then
+if ! node "$SCRIPT_DIR/check-node-version.cjs" "$(node -v)"; then
   PREFLIGHT_FAILED=1
 fi
 

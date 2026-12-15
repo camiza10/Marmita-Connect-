@@ -53,7 +53,9 @@ export type Database = {
       customers: {
         Row: {
           address: string | null
+          coexistence_enabled?: boolean
           company_id: string
+          connection_mode?: string
           created_at: string
           id: string
           name: string
@@ -175,12 +177,48 @@ export type Database = {
         }
         Relationships: []
       }
+      menu_items: {
+        Row: {
+          active: boolean
+          category: "marmita" | "bebida" | "adicional" | "outro"
+          company_id: string
+          created_at: string
+          id: string
+          name: string
+          price: number
+          size: "P" | "M" | "G" | null
+        }
+        Insert: {
+          active?: boolean
+          category?: "marmita" | "bebida" | "adicional" | "outro"
+          company_id: string
+          created_at?: string
+          id?: string
+          name: string
+          price?: number
+          size?: "P" | "M" | "G" | null
+        }
+        Update: {
+          active?: boolean
+          category?: "marmita" | "bebida" | "adicional" | "outro"
+          company_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+          price?: number
+          size?: "P" | "M" | "G" | null
+        }
+        Relationships: []
+      }
       orders: {
         Row: {
           company_id: string
           created_at: string
           customer_id: string
+          delivery_address?: string | null
           delivery_status: Database["public"]["Enums"]["delivery_status"]
+          extras_total?: number
+          items_json?: Json | null
           financial_conversation_id?: string | null
           financial_creation_event?: string | null
           financial_last_audit_id?: string | null
@@ -203,7 +241,10 @@ export type Database = {
           company_id: string
           created_at?: string
           customer_id: string
+          delivery_address?: string | null
           delivery_status?: Database["public"]["Enums"]["delivery_status"]
+          extras_total?: number
+          items_json?: Json | null
           financial_conversation_id?: string | null
           financial_creation_event?: string | null
           financial_last_audit_id?: string | null
@@ -226,7 +267,10 @@ export type Database = {
           company_id?: string
           created_at?: string
           customer_id?: string
+          delivery_address?: string | null
           delivery_status?: Database["public"]["Enums"]["delivery_status"]
+          extras_total?: number
+          items_json?: Json | null
           financial_conversation_id?: string | null
           financial_creation_event?: string | null
           financial_last_audit_id?: string | null
@@ -423,6 +467,9 @@ export type Database = {
       }
       whatsapp_connections: {
         Row: {
+          connection_mode: string
+          provider_instance_id?: string | null
+          coexistence_enabled?: boolean
           company_id: string
           created_at: string
           display_phone_number: string | null
@@ -434,6 +481,9 @@ export type Database = {
           whatsapp_business_account_id: string
         }
         Insert: {
+          connection_mode?: string
+          provider_instance_id?: string | null
+          coexistence_enabled?: boolean
           company_id: string
           created_at?: string
           display_phone_number?: string | null
@@ -445,6 +495,9 @@ export type Database = {
           whatsapp_business_account_id: string
         }
         Update: {
+          connection_mode?: string
+          provider_instance_id?: string | null
+          coexistence_enabled?: boolean
           company_id?: string
           created_at?: string
           display_phone_number?: string | null

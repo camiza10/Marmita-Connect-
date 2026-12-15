@@ -10,9 +10,10 @@ import {
   usePayments,
   useCustomerBalances,
   whatsappLink,
-  type Customer,
+  type Company,
 } from "@/lib/queries";
 import { brl, cycleLabel, fullDate } from "@/lib/format";
+import { ReceivableHistorySearch, ReceivableStatement } from "@/components/ReceivableStatement";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,10 +30,10 @@ type StoredPaymentAttempt = {
   uncertain: boolean;
 };
 
-function readStoredAttempt(): StoredPaymentAttempt | null {
+function readStoredAttempt(storageKey: string): StoredPaymentAttempt | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(ACTIVE_ATTEMPT_STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredPaymentAttempt;
     if (parsed && parsed.id && parsed.key && parsed.amount) {
@@ -44,13 +45,13 @@ function readStoredAttempt(): StoredPaymentAttempt | null {
   return null;
 }
 
-function writeStoredAttempt(attempt: StoredPaymentAttempt | null) {
+function writeStoredAttempt(storageKey: string, attempt: StoredPaymentAttempt | null) {
   if (typeof window === "undefined") return;
   try {
     if (!attempt) {
-      window.localStorage.removeItem(ACTIVE_ATTEMPT_STORAGE_KEY);
+      window.localStorage.removeItem(storageKey);
     } else {
-      window.localStorage.setItem(ACTIVE_ATTEMPT_STORAGE_KEY, JSON.stringify(attempt));
+      window.localStorage.setItem(storageKey, JSON.stringify(attempt));
     }
   } catch {
     // ignore storage errors
@@ -66,16 +67,24 @@ export const Route = createFileRoute("/_authenticated/fiado")({
         content: "Controle de fiado: saldo devedor por cliente, cobrança e baixa de pagamentos.",
       },
       { property: "og:title", content: "Fiado · Verde&Mesa" },
-      { property: "og:description", content: "Quem deve, quanto deve e cobrança automática." },
+      { property: "og:description", content: "Quem deve, quanto deve e recebimentos e histórico." },
     ],
   }),
   component: Fiado,
 });
 
 function Fiado() {
-  const { data: company } = useCompany();
-  const { data: authoritativeBalances, isLoading: loadingBalances } = useCustomerBalances(
-    company?.id,
+  const { data: company, isError } = useCompany();
+  if (isError) return <p role="alert">Não foi possível consultar a marmitaria.</p>;
+  if (!company) return <p role="status">Carregando a marmitaria…</p>;
+  return <Receivables key={company.id} company={company} />;
+}
+
+function Receivables({ company }: { company: Company }) {
+  const [statementId, setStatementId] = useState<string | null>(null);
+  const storageKey = ACTIVE_ATTEMPT_STORAGE_KEY + ":" + company.id;
+  const { data: authoritativeBalances, isError: balanceError, isLoading: loadingBalances } = useCustomerBalances(
+    company.id,
   );
 
   // CORREÇÃO AUD-07, AUD3-05 & AUD5-04:
@@ -94,33 +103,12 @@ function Fiado() {
     [authoritativeBalances?.rows],
   );
 
-  const { data: pendingCustomers = [], isLoading: loadingPendingCustomers } = useCustomers({
-    companyId: company?.id,
-    status: ["pendente", "atrasado"],
-    pageSize: 500,
-    maxPages: 5,
-    enabled: Boolean(company?.id),
+  const { data: customers = [], isLoading: loadingBalanceCustomers, isError: contactsError } = useCustomers({
+    companyId: company.id, customerIds: balanceCustomerIds, enabled: Boolean(authoritativeBalances),
   });
-
-  const { data: balanceCustomers = [], isLoading: loadingBalanceCustomers } = useCustomers({
-    companyId: company?.id,
-    customerIds: balanceCustomerIds,
-    enabled: Boolean(company?.id) && Boolean(authoritativeBalances),
-  });
-
-  const customers = useMemo(() => {
-    const map = new Map<string, Customer>();
-    for (const c of pendingCustomers) {
-      map.set(c.id, c);
-    }
-    for (const c of balanceCustomers) {
-      map.set(c.id, c);
-    }
-    return Array.from(map.values());
-  }, [pendingCustomers, balanceCustomers]);
 
   const { data: payments = [], isLoading: loadingPayments } = usePayments({
-    companyId: company?.id,
+    companyId: company.id,
     page: 0,
     pageSize: 50,
     maxPages: 1,
@@ -137,19 +125,33 @@ function Fiado() {
 
   // Restaura tentativa pendente após recarregamento ou queda de conexão
   useEffect(() => {
-    const saved = readStoredAttempt();
-    if (saved && saved.uncertain) {
-      setReceiving({ id: saved.id, name: saved.name, balance: saved.balance });
-      setAmount(saved.amount);
-      setPaymentKey(saved.key);
-      setUncertainAttempt(true);
+    let cancelled = false;
+    async function restorePendingAttempt() {
+      let saved = readStoredAttempt(storageKey);
+      if (!saved) {
+        const legacy = readStoredAttempt(ACTIVE_ATTEMPT_STORAGE_KEY);
+        if (!legacy?.uncertain) return;
+        const { data } = await supabase.from("customers").select("id")
+          .eq("company_id", company.id).eq("id", legacy.id).maybeSingle();
+        if (!data || cancelled) return;
+        saved = legacy;
+        writeStoredAttempt(storageKey, saved);
+        writeStoredAttempt(ACTIVE_ATTEMPT_STORAGE_KEY, null);
+      }
+      if (saved.uncertain && !cancelled) {
+        setReceiving({ id: saved.id, name: saved.name, balance: saved.balance });
+        setAmount(saved.amount);
+        setPaymentKey(saved.key);
+        setUncertainAttempt(true);
+      }
     }
-  }, []);
+    void restorePendingAttempt();
+    return () => { cancelled = true; };
+  }, [company.id, storageKey]);
 
   const isLoading =
     !authoritativeBalances ||
     loadingBalances ||
-    loadingPendingCustomers ||
     loadingBalanceCustomers ||
     loadingPayments;
   const balances = authoritativeBalances?.balancesMap ?? new Map<string, number>();
@@ -165,7 +167,7 @@ function Fiado() {
     debtors.reduce((a, d) => a + d.balance, 0);
 
   function finishPaymentSuccess(customerBalance: number, paidValue: number, reconciled = false) {
-    writeStoredAttempt(null);
+    writeStoredAttempt(storageKey, null);
     const left = customerBalance - paidValue;
     toast.success(
       reconciled
@@ -187,7 +189,7 @@ function Fiado() {
   }
 
   async function settle() {
-    if (!receiving) return;
+    if (!receiving || busy !== null) return;
     const value = Number(amount.replace(",", "."));
     if (!Number.isFinite(value) || value <= 0) {
       toast.error("Informe um valor maior que zero.");
@@ -200,7 +202,7 @@ function Fiado() {
     }
 
     // Persiste a tentativa antes do envio para garantir reconciliação segura após timeout/reload
-    writeStoredAttempt({
+    writeStoredAttempt(storageKey, {
       id: receiving.id,
       name: receiving.name,
       balance: receiving.balance,
@@ -313,7 +315,7 @@ function Fiado() {
       const nextKey = crypto.randomUUID();
       setPaymentKey(nextKey);
       setUncertainAttempt(false);
-      writeStoredAttempt({
+      writeStoredAttempt(storageKey, {
         id: receiving.id,
         name: receiving.name,
         balance: receiving.balance,
@@ -329,18 +331,18 @@ function Fiado() {
     <div className="space-y-5 px-4 pt-5 pb-8">
       <section className="panel p-4">
         <div className="label-cap">Total em aberto</div>
-        <div className="mt-1 font-display text-3xl text-accent">{brl(total)}</div>
+        <div className="mt-1 font-display text-3xl text-accent">{authoritativeBalances ? brl(total) : "—"}</div>
         <div className="mt-1 text-[11px] text-muted-foreground">
-          {debtors.length} clientes com saldo pendente
+          {balanceError || contactsError ? "Não foi possível carregar os saldos." : isLoading ? "Consultando saldos…" : debtors.length + " clientes com saldo pendente"}
         </div>
       </section>
 
       <section className="space-y-2.5">
         <h2 className="font-display text-xl">Cobranças</h2>
-        {isLoading && (
+        {isLoading && !balanceError && !contactsError && (
           <p className="panel p-4 text-sm text-muted-foreground">Carregando saldos…</p>
         )}
-        {!isLoading && debtors.length === 0 && (
+        {!isLoading && !contactsError && !balanceError && debtors.length === 0 && (
           <p className="panel p-4 text-sm text-muted-foreground">Tudo quitado por aqui.</p>
         )}
         {!isLoading &&
@@ -348,13 +350,16 @@ function Fiado() {
             <div key={c.id} className="panel p-3.5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="font-display text-[15px] leading-tight">{c.name}</div>
+                  <div className="font-display text-[15px] leading-tight">{c.name || c.phone}</div>
                   <div className="mt-0.5 text-[11px] text-muted-foreground">
                     {cycleLabel[c.payment_cycle]} · {c.phone}
                   </div>
                 </div>
                 <div className="font-display text-lg text-accent">{brl(balance)}</div>
               </div>
+              <Button className="mt-2" size="sm" variant="outline" onClick={() => setStatementId(c.id)}>
+                Ver extrato
+              </Button>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <a
                   href={whatsappLink(
@@ -372,9 +377,9 @@ function Fiado() {
                   className="min-h-10"
                   disabled={busy === c.id}
                   onClick={() => {
-                    const saved = readStoredAttempt();
-                    if (saved && saved.id === c.id && saved.uncertain) {
-                      setReceiving({ id: c.id, name: c.name, balance });
+                    const saved = readStoredAttempt(storageKey);
+                    if (saved?.uncertain) {
+                      setReceiving({ id: saved.id, name: saved.name, balance: saved.balance });
                       setAmount(saved.amount);
                       setPaymentKey(saved.key);
                       setUncertainAttempt(true);
@@ -471,6 +476,11 @@ function Fiado() {
         </DialogContent>
       </Dialog>
 
+      <ReceivableHistorySearch companyId={company.id} onSelect={setStatementId} />
+      {statementId && <ReceivableStatement key={statementId} companyId={company.id}
+        customerId={statementId} balance={authoritativeBalances ? balances.get(statementId) ?? 0 : undefined}
+        onClose={() => setStatementId(null)} />}
+
       <section>
         <h2 className="font-display text-xl">Últimos recebimentos</h2>
         <div className="mt-3 space-y-2">
@@ -480,7 +490,7 @@ function Fiado() {
           {payments.map((p) => (
             <div key={p.id} className="panel flex items-center justify-between p-3">
               <div>
-                <div className="text-[13px] font-medium">{p.customers?.name ?? "Cliente"}</div>
+                <button className="text-[13px] font-medium underline" onClick={() => setStatementId(p.customer_id)}>{p.customers?.name ?? "Cliente"}</button>
                 <div className="text-[11px] text-muted-foreground">{fullDate(p.paid_at)}</div>
               </div>
               <span className="font-display text-[15px] text-good">{brl(Number(p.amount))}</span>

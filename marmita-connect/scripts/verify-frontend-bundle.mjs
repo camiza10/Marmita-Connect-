@@ -17,6 +17,8 @@ const SERVER_ONLY_ENV_NAMES = [
   "GEMINI_API_KEY",
   "WHATSAPP_APP_SECRET",
   "WHATSAPP_ACCESS_TOKEN",
+  "EVOLUTION_API_KEY",
+  "WHATSAPP_QR_WEBHOOK_SECRET",
   "CRON_SECRET",
   "CRON_SECRET_PREVIOUS",
   "STAGING_DATABASE_URL",
@@ -75,6 +77,8 @@ const literalSecrets = [
   process.env["GEMINI_API_KEY"],
   process.env["WHATSAPP_APP_SECRET"],
   process.env["WHATSAPP_ACCESS_TOKEN"],
+  process.env["EVOLUTION_API_KEY"],
+  process.env["WHATSAPP_QR_WEBHOOK_SECRET"],
   process.env["CRON_SECRET"],
   process.env["CRON_SECRET_PREVIOUS"],
 ]

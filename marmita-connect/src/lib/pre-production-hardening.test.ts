@@ -73,12 +73,11 @@ describe("Hardening Pré-Produção — 1. Gatilho Financeiro (Constraint Trigge
 
     expect(pedidosCode).not.toContain('.from("orders").insert');
     expect(pedidosCode).not.toContain('.from("orders").update');
-    expect(pedidosCode).toContain("_financial_state: draft.condition");
+    expect(pedidosCode).toContain('redirect({ to: "/painel"');
 
     expect(whatsappCode).not.toContain('.from("orders").insert');
-    expect(whatsappCode).toContain('_financial_state: "aguardando_classificacao"');
-    expect(whatsappCode).toContain("_whatsapp_message_id: review.id");
-    expect(whatsappCode).toContain("_event_id: review.id");
+    expect(whatsappCode).not.toContain("create_manual_or_reviewed_order");
+    expect(whatsappCode).not.toContain("interpretMessage");
 
     expect(webhookWorkerCode).toContain("_batch_size: limit");
     expect(interpretCode).toContain("_creation_event: creationEventUuid");
@@ -450,7 +449,7 @@ describe("Hardening Pré-Produção — 3. Fila Durável do WhatsApp e Proteçã
             insert: (payload: Record<string, unknown>) => ({
               select: () => ({
                 single: async () => {
-                  if (payload.message_uid === "wa:msg-existing-review") {
+                  if (payload["message_uid"] === "wa:msg-existing-review") {
                     return { data: null, error: { code: "23505", message: "duplicate key" } };
                   }
                   insertedRows.push(payload);
@@ -501,8 +500,8 @@ describe("Hardening Pré-Produção — 3. Fila Durável do WhatsApp e Proteçã
     expect(res.enqueuedIds).toEqual(["row-new-1"]);
     expect(res.skippedIds).toEqual(["row-review-1"]);
     expect(insertedRows).toHaveLength(1);
-    expect(insertedRows[0]?.status).toBe("aguardando");
-    expect(insertedRows[0]?.phone).toBe("11987654321");
+    expect(insertedRows[0]?.["status"]).toBe("aguardando");
+    expect(insertedRows[0]?.["phone"]).toBe("11987654321");
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 

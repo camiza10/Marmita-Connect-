@@ -1,3 +1,4 @@
+import { requireWhatsAppQueue } from "./whatsapp-environment";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -709,6 +710,7 @@ export async function executeInterpretMessage(
     processIncomingMessageImpl?: typeof import("./interpret.server").processIncomingMessage;
   },
 ) {
+  requireWhatsAppQueue();
   const { companyId } = await authorizeCompanyOperatorOperation(context);
 
   const supabaseAdmin =
@@ -732,6 +734,7 @@ export async function executeRetryPendingMessages(
     rpcTimeoutMs?: number;
   },
 ): Promise<{ total: number; recovered: number; failed: number }> {
+  requireWhatsAppQueue();
   const { companyId, userId } = await authorizeCompanyOperatorOperation(context);
   const supabaseAdmin =
     deps?.supabaseAdmin ?? (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -793,7 +796,7 @@ export async function executeRetryPendingMessages(
   const workerId = `manual-retry:${userId}:${randomUUID()}`;
   const result = await drainWhatsAppQueue({
     companyId,
-    messageId: data.messageId,
+    ...(data.messageId ? { messageId: data.messageId } : {}),
     limit: 25,
     concurrency: 3,
     workerId,
@@ -811,6 +814,7 @@ export async function executeCoalescedRetryPendingMessages(
   context: CompanyOperatorAuthContext,
   data: z.infer<typeof retrySchema>,
 ): Promise<{ total: number; recovered: number; failed: number }> {
+  requireWhatsAppQueue();
   const { companyId } = await authorizeCompanyOperatorOperation(context);
 
   const inflightKey = `${companyId}:${data.messageId ?? "batch"}`;
@@ -900,6 +904,7 @@ export async function executeIgnoreWhatsAppMessage(
   context: CompanyOperatorAuthContext,
   data: { messageId: string },
 ): Promise<{ ignored: true; messageId: string }> {
+  requireWhatsAppQueue();
   await authorizeCompanyOperatorOperation(context);
   const parsed = z.object({ messageId: z.string().uuid() }).strict().parse(data);
 

@@ -21,6 +21,7 @@ import { Route as AuthenticatedWhatsappRouteImport } from './routes/_authenticat
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiInternalWhatsappDrainQueueRouteImport } from './routes/api/internal/whatsapp/drain-queue'
 import { Route as ApiPublicWhatsappMetaWebhookRouteImport } from './routes/api/public/whatsapp/meta-webhook'
+import { Route as ApiPublicWhatsappQrWebhookRouteImport } from './routes/api/public/whatsapp/qr-webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -83,6 +84,12 @@ const ApiPublicWhatsappMetaWebhookRoute =
     path: '/api/public/whatsapp/meta-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicWhatsappQrWebhookRoute =
+  ApiPublicWhatsappQrWebhookRouteImport.update({
+    id: '/api/public/whatsapp/qr-webhook',
+    path: '/api/public/whatsapp/qr-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -96,6 +103,7 @@ export interface FileRoutesByFullPath {
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/internal/whatsapp/drain-queue': typeof ApiInternalWhatsappDrainQueueRoute
   '/api/public/whatsapp/meta-webhook': typeof ApiPublicWhatsappMetaWebhookRoute
+  '/api/public/whatsapp/qr-webhook': typeof ApiPublicWhatsappQrWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -109,6 +117,7 @@ export interface FileRoutesByTo {
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/internal/whatsapp/drain-queue': typeof ApiInternalWhatsappDrainQueueRoute
   '/api/public/whatsapp/meta-webhook': typeof ApiPublicWhatsappMetaWebhookRoute
+  '/api/public/whatsapp/qr-webhook': typeof ApiPublicWhatsappQrWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -124,6 +133,7 @@ export interface FileRoutesById {
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/internal/whatsapp/drain-queue': typeof ApiInternalWhatsappDrainQueueRoute
   '/api/public/whatsapp/meta-webhook': typeof ApiPublicWhatsappMetaWebhookRoute
+  '/api/public/whatsapp/qr-webhook': typeof ApiPublicWhatsappQrWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -139,6 +149,7 @@ export interface FileRouteTypes {
     | '/api/public/health'
     | '/api/internal/whatsapp/drain-queue'
     | '/api/public/whatsapp/meta-webhook'
+    | '/api/public/whatsapp/qr-webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -152,6 +163,7 @@ export interface FileRouteTypes {
     | '/api/public/health'
     | '/api/internal/whatsapp/drain-queue'
     | '/api/public/whatsapp/meta-webhook'
+    | '/api/public/whatsapp/qr-webhook'
   id:
     | '__root__'
     | '/'
@@ -166,6 +178,7 @@ export interface FileRouteTypes {
     | '/api/public/health'
     | '/api/internal/whatsapp/drain-queue'
     | '/api/public/whatsapp/meta-webhook'
+    | '/api/public/whatsapp/qr-webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -175,6 +188,7 @@ export interface RootRouteChildren {
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiInternalWhatsappDrainQueueRoute: typeof ApiInternalWhatsappDrainQueueRoute
   ApiPublicWhatsappMetaWebhookRoute: typeof ApiPublicWhatsappMetaWebhookRoute
+  ApiPublicWhatsappQrWebhookRoute: typeof ApiPublicWhatsappQrWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -263,6 +277,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWhatsappMetaWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/whatsapp/qr-webhook': {
+      id: '/api/public/whatsapp/qr-webhook'
+      path: '/api/public/whatsapp/qr-webhook'
+      fullPath: '/api/public/whatsapp/qr-webhook'
+      preLoaderRoute: typeof ApiPublicWhatsappQrWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -294,6 +315,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiInternalWhatsappDrainQueueRoute: ApiInternalWhatsappDrainQueueRoute,
   ApiPublicWhatsappMetaWebhookRoute: ApiPublicWhatsappMetaWebhookRoute,
+  ApiPublicWhatsappQrWebhookRoute: ApiPublicWhatsappQrWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,0 +1,200 @@
+{
+  "observacao": "O manifesto não inclui seu próprio hash.",
+  "arquivos": [
+    {
+      "arquivo": "marmita-connect/docs/missao-12-2/BUILD_NODE.log",
+      "sha256_12_1": null,
+      "sha256_12_2": "a56ff60e924e831f4427d9b637cef87c6e5155e07153c413c300c5a0def84062"
+    },
+    {
+      "arquivo": "marmita-connect/docs/missao-12-2/BUILD_VERCEL.log",
+      "sha256_12_1": null,
+      "sha256_12_2": "4a0678b192fc7bd9b5dcae7b2f209c83e15589f8ba244b229965b9601b2ce46a"
+    },
+    {
+      "arquivo": "marmita-connect/docs/missao-12-2/CASOS_EXECUTADOS.csv",
+      "sha256_12_1": null,
+      "sha256_12_2": "357b93818d80ae6a792b29aa9be906bfeeefe1c7e01051f5964c4d66b297e560"
+    },
+    {
+      "arquivo": "marmita-connect/docs/missao-12-2/CHROMIUM.log",
+      "sha256_12_1": null,
+      "sha256_12_2": "0088d2313449073fcc2c4cc37819d87681db9d16463b5bebe8b26e87e6985ec5"
+    },
+    {
+      "arquivo": "marmita-connect/docs/missao-12-2/DIAGNOSTICOS_TS.csv",
+      "sha256_12_1": null,
+      "sha256_12_2": "0ab6639c7b108ab331b337565b8ad3b1c1a83fdf1c63fd16c7199b4a29d2be80"
+    },
+    {
+      "arquivo": "marmita-connect/docs/missao-12-2/GUIA_HOMOLOGACAO.md",
+      "sha256_12_1": null,
+      "sha256_12_2": "1923457706974ade32f872e4ead6c30b680fc52309ad9d28bce0b1b6b2565bd2"
+    },
+    {
+      "arquivo": "marmita-connect/docs/missao-12-2/INSTALACAO_TIPOS_BUNDLE.log",
+      "sha256_12_1": null,
+      "sha256_12_2": "8a52a69b815ccbd41ef9bcff905679b7ef210880fc3e1c44dbb44998080fa782"
+    },
+    {
+      "arquivo": "marmita-connect/docs/missao-12-2/MANIFESTO_BASE.json",
+      "sha256_12_1": null,
+      "sha256_12_2": "03bfacf4459e4f7177ecc4e1151abe9136f6de05f7b5899283d5e01185123223"
+    },
+    {
+      "arquivo": "marmita-connect/docs/missao-12-2/POSTGRES_TESTES.log",
+      "sha256_12_1": null,
+      "sha256_12_2": "80ff22f0ad1127a49ec8e78c993733e8d21d9247310a6d2c482d568da6489f87"
+    },
+    {
+      "arquivo": "marmita-connect/docs/missao-12-2/RELATORIO_MISSAO_12_2.md",
+      "sha256_12_1": null,
+      "sha256_12_2": "ed4a6e50bec7db2014e8765117752a4306e73314219edda3f623102bdc1b2c83"
+    },
+    {
+      "arquivo": "marmita-connect/docs/missao-12-2/SEGURANCA.md",
+      "sha256_12_1": null,
+      "sha256_12_2": "0cb8b18b33a37b58cc6440c7345b76831511d17dddb2978707ccd923275c59cb"
+    },
+    {
+      "arquivo": "marmita-connect/docs/missao-12-2/TESTES_IGNORADOS.md",
+      "sha256_12_1": null,
+      "sha256_12_2": "8ff4108e0d810bc45064e335dbfb1eb61dc5f8432aff03be66b94b6f352ab81e"
+    },
+    {
+      "arquivo": "marmita-connect/docs/missao-12-2/TYPESCRIPT_BASE.log",
+      "sha256_12_1": null,
+      "sha256_12_2": "49e62c19cc8af8259d49dc42a0ab17f8c8636aa447c92ddc11b011bac87af01e"
+    },
+    {
+      "arquivo": "marmita-connect/drizzle/migrations/0026_guard_unallocated_payment_at_classification.sql",
+      "sha256_12_1": null,
+      "sha256_12_2": "80a760dfa9d670d9a3e16f74b542e2399d51fe1d757cf42771e0d61bbd728692"
+    },
+    {
+      "arquivo": "marmita-connect/drizzle/migrations/meta/_journal.json",
+      "sha256_12_1": "58f3c0e28065aaff8c468cd584eb19d905f74fbc8d1b4c7351e146f238eff23a",
+      "sha256_12_2": "f16ad9f14983d0693ea73bebd9d1c482801aa3b0521634d82ad680f500583eb8"
+    },
+    {
+      "arquivo": "marmita-connect/scripts/test-postgres-local.sh",
+      "sha256_12_1": null,
+      "sha256_12_2": "5b273b3e8db40296a448e267260b53bb872feac7a36299c22f31f8381de7c790"
+    },
+    {
+      "arquivo": "marmita-connect/scripts/verify-frontend-bundle.mjs",
+      "sha256_12_1": "dd2178f699042bf1a4a01dfeff0faef41bacc4c5cc376410113644b3d1e0b6a7",
+      "sha256_12_2": "0110f415626f2d15bd3db7f075ed6faf1cef5e0c7a565e56684b1d64193a6143"
+    },
+    {
+      "arquivo": "marmita-connect/src/components/WhatsAppConnection.tsx",
+      "sha256_12_1": "a3288a3ac77b0c1fc677954acf140a93c0e6de539fdd535b4a222c99de6621c5",
+      "sha256_12_2": "942380769a0ae11e891d54e0f497fa45ae57536e5a86758efe3129b8b369d36f"
+    },
+    {
+      "arquivo": "marmita-connect/src/components/WhatsAppQr.tsx",
+      "sha256_12_1": "14b0038b62b026b6ee87be388c1a46eda649c373d692297440785e6ac8bd070b",
+      "sha256_12_2": "982fbf2f620f86ab624251727e00c7ca65a089c23caafc86e6ae3d5f42c7f8f7"
+    },
+    {
+      "arquivo": "marmita-connect/src/integrations/supabase/auth-middleware.ts",
+      "sha256_12_1": "7b585d7b69a40164f6d36499584f3716de4532969a6fb477ca5d94a39e0ba8d5",
+      "sha256_12_2": "e92972692198e3ee79058c3cd1ff6bcf1009b329cab4d484cea96b42520f349d"
+    },
+    {
+      "arquivo": "marmita-connect/src/lib/argon4-fixes.test.ts",
+      "sha256_12_1": "4ee33167e949827332d52215c02e06f833c6451510062f9e1d4dd3e94f8ff87e",
+      "sha256_12_2": "99958a78910061b2e1e80abb8ccf298558bf4204aeee8740a210727eab258cc4"
+    },
+    {
+      "arquivo": "marmita-connect/src/lib/company.server.ts",
+      "sha256_12_1": "2482c68dec81ac5c2970b98c2b06e4e857ecba05a1b501168bee1a0b4a9d20c9",
+      "sha256_12_2": "1022dd4c9bbafc5c6d502369de2b43fd8afb252c6bcfcb8048e0595e1874be77"
+    },
+    {
+      "arquivo": "marmita-connect/src/lib/financial-persistence.ts",
+      "sha256_12_1": "4b196904830055636d038ee44d3f3eda333f73a9cf348922f4380ed51d26e78b",
+      "sha256_12_2": "d5a76c9c8948e2eba539305ce89de1ef1d03ff602553eccef93394ec6ffc7bd5"
+    },
+    {
+      "arquivo": "marmita-connect/src/lib/financial-state.ts",
+      "sha256_12_1": "171a72349b3370a59909bed6215c9755a5bd12d711af926a8e765ba36bc162ce",
+      "sha256_12_2": "d6393b718e04195d5d9a0f7e9ef5ea5f5e8fca505a7a1c8e954bd91e6a550f8a"
+    },
+    {
+      "arquivo": "marmita-connect/src/lib/frontend-bundle-inspector.server.ts",
+      "sha256_12_1": "711e2ce874a64310e596aad29c8b4cf8c0a6d567a5bb6950b2cc58a5d6151bff",
+      "sha256_12_2": "512ee3f6b586e0863a9419607b2687af6916d8c7c343d766f61b09216ccedbb2"
+    },
+    {
+      "arquivo": "marmita-connect/src/lib/frontend-config-diagnostics.ts",
+      "sha256_12_1": "f8c670523495b08c0f354d68536d7ed82ed3ba1e4c17b7352f0b0bc0c7821340",
+      "sha256_12_2": "ed4cbfdd29c79e7c35c6c4843c8f2f55429c592768ae3c6fe982d4c63bd844a0"
+    },
+    {
+      "arquivo": "marmita-connect/src/lib/missao11-af01-af04.test.ts",
+      "sha256_12_1": "cfd538454cabb17c62fe242ce5a09c65f576cd89eea69edea9db8afe582d9cd5",
+      "sha256_12_2": "951ac102fcc61b4d9d2fee9e05415089d7ca04adbe28125451be3add3b4ff883"
+    },
+    {
+      "arquivo": "marmita-connect/src/lib/missao12-whatsapp-receptor.test.ts",
+      "sha256_12_1": "86ac01295a041c478d2a4eaba38656f57b9baf7fbe2790cfbdc2a00ac2ec99d9",
+      "sha256_12_2": "c70ed775afe9a5f378765378d8340467dc2f3e5c624480c369e35f25db5cdf0a"
+    },
+    {
+      "arquivo": "marmita-connect/src/lib/pre-production-hardening.test.ts",
+      "sha256_12_1": "8eac1aab4052374e626488e4b8c07c2e8c8d0ba111dc2777148a7dc4858a84b3",
+      "sha256_12_2": "eef060118176fe928e511cb14ba0cb5d64c8eec4cc819b68f9fee35b2a30c726"
+    },
+    {
+      "arquivo": "marmita-connect/src/lib/qr-chronology.test.ts",
+      "sha256_12_1": null,
+      "sha256_12_2": "0abaa719887508eeb0638c9bec85a389bcd8e052f235e5ebefa34ca017389f16"
+    },
+    {
+      "arquivo": "marmita-connect/src/lib/qr-flow.test.ts",
+      "sha256_12_1": "c9684c9a216216cd037d694e7138bedd5093128af4980fa795a54b81c23848b4",
+      "sha256_12_2": "26e4fa79f007cc9686674cf8d2693aa623d50450326a896caf74a84698a0e6c3"
+    },
+    {
+      "arquivo": "marmita-connect/src/lib/queries.ts",
+      "sha256_12_1": "f2f2c0c9e16440d5d7141e3cec3f6a7b4d1808eb1182f45fc5cab13a097f7996",
+      "sha256_12_2": "f3a338e42aa891c01e54852c6a37b3d5192c19a47ad1e0b5d1c1d7a1be89a76a"
+    },
+    {
+      "arquivo": "marmita-connect/src/lib/vercel-supabase-auth.test.ts",
+      "sha256_12_1": "e10cbdf6d1e4922057a78de2394fdbedea9b73703e124ffbb7a205b1b5d9787b",
+      "sha256_12_2": "c2eec8901b8508b7e3f28063bb6cd507fed09bbe5e3b238a9c62fc53c1545d19"
+    },
+    {
+      "arquivo": "marmita-connect/src/lib/whatsapp-receiver-policy.test.ts",
+      "sha256_12_1": null,
+      "sha256_12_2": "b86fcdb2b93979c85b8513001d6e101a68b59921302f123a8c9f6f72d325048f"
+    },
+    {
+      "arquivo": "marmita-connect/src/lib/whatsapp-webhook.server.ts",
+      "sha256_12_1": "e80ac9f14b311d8df105d6853926422edfb2c411ebc88890955cd0c4a79b11c0",
+      "sha256_12_2": "371414fddc72c951827648cb8682a44cfa168bff3cfa3187261bc882c6162cfe"
+    },
+    {
+      "arquivo": "marmita-connect/src/routes/api/public/health.ts",
+      "sha256_12_1": "8cfcacbc97a8307d905e6f56beebbf85e6b77c173dc5545432c04abb737b1281",
+      "sha256_12_2": "afb0ce4d0848f1dcbdaf56988c38f25956afa389b044a469fbc5bc14316462d2"
+    },
+    {
+      "arquivo": "marmita-connect/src/routes/api/public/whatsapp/meta-webhook.ts",
+      "sha256_12_1": "4efc22ea9d682197f4566e3ca35bba8fc7655530690da8c06aeb1568bed03519",
+      "sha256_12_2": "c480c741be4cea7be9354a66b4a54303a0b275e3925da4f7e6ba35a4248b4085"
+    },
+    {
+      "arquivo": "marmita-connect/tests/financial-database.test.ts",
+      "sha256_12_1": "82a7c39774940819d3659495fcdcad532769b83b4ab3ea4a20bdbfcf6f5128ed",
+      "sha256_12_2": "44283b328f6fb5dc685b85f22a38fa1b7dc5f5cad8df6582e9ca1365e6106524"
+    },
+    {
+      "arquivo": "marmita-connect/tests/staging-whatsapp-gemini-live.test.ts",
+      "sha256_12_1": "5da008aec594dd117a0d44a63ec894e5419dabbab209fa4a63a3f52899fc3b3c",
+      "sha256_12_2": "19c1cea8284b8be799750931b15b7e9d9abb4e4abdb5074d24fbe7f6ae9f5f63"
+    }
+  ]
+}

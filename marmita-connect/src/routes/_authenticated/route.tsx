@@ -1,6 +1,17 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
+import { useCompany, useRealtimeDashboardSync } from "@/lib/queries";
+
+function AuthenticatedLayout() {
+  const { data: company } = useCompany();
+  useRealtimeDashboardSync(company?.id);
+  return (
+    <AppShell>
+      <Outlet />
+    </AppShell>
+  );
+}
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -11,9 +22,5 @@ export const Route = createFileRoute("/_authenticated")({
     if (error || !data.user) throw redirect({ to: "/" });
     return { user: data.user };
   },
-  component: () => (
-    <AppShell>
-      <Outlet />
-    </AppShell>
-  ),
+  component: AuthenticatedLayout,
 });

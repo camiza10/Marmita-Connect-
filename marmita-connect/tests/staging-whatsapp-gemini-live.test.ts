@@ -28,6 +28,29 @@ export { assertIsolatedNonProductionCleanupAllowed };
  *      10. Isolamento estrito entre Empresa A e Empresa B
  */
 
+  it("1. Valida assinatura HMAC-SHA256 no handler HTTP real POST /api/public/whatsapp/meta-webhook", async () => {
+    const appSecret = "local-hmac-verification-only";
+    const {handleMetaWebhookPost} = await import("../src/routes/api/public/whatsapp/meta-webhook");
+    const postHandler = ({request}:{request:Request}) => handleMetaWebhookPost(request, {appSecret, supabaseAdmin:null, env:{NODE_ENV:"test"}});
+    const rawBody = JSON.stringify({ object: "whatsapp_business_account", entry: [] });
+
+    const invalidReq = new Request("http://localhost/api/public/whatsapp/meta-webhook", {
+      method: "POST",
+      headers: { "x-hub-signature-256": "sha256=invalido" },
+      body: rawBody,
+    });
+    const invalidRes = await postHandler({ request: invalidReq });
+    expect(invalidRes.status).toBe(401);
+
+    const validReq = new Request("http://localhost/api/public/whatsapp/meta-webhook", {
+      method: "POST",
+      headers: { "x-hub-signature-256": "sha256="+createHmac("sha256",appSecret).update(rawBody).digest("hex") },
+      body: rawBody,
+    });
+    const validRes = await postHandler({ request: validReq });
+    expect(validRes.status).toBe(200);
+  });
+
 const runLive = process.env["RUN_LIVE_HOMOLOGATION"] === "1";
 
 (runLive ? describe : describe.skip)("Integração Real WhatsApp Webhook + Worker + Gemini 2.5 Flash + Classificação OK/OKK", () => {
@@ -149,27 +172,6 @@ const runLive = process.env["RUN_LIVE_HOMOLOGATION"] === "1";
       await tx`ALTER TABLE public.orders ENABLE TRIGGER zz_financial_guard_order`;
     });
     await sql.end();
-  });
-
-  it("1. Valida assinatura HMAC-SHA256 no handler HTTP real POST /api/public/whatsapp/meta-webhook", async () => {
-    const postHandler = (MetaWebhookRoute as any).options.server.handlers.POST;
-    const rawBody = JSON.stringify({ object: "whatsapp_business_account", entry: [] });
-
-    const invalidReq = new Request("http://localhost/api/public/whatsapp/meta-webhook", {
-      method: "POST",
-      headers: { "x-hub-signature-256": "sha256=invalido" },
-      body: rawBody,
-    });
-    const invalidRes = await postHandler({ request: invalidReq });
-    expect(invalidRes.status).toBe(401);
-
-    const validReq = new Request("http://localhost/api/public/whatsapp/meta-webhook", {
-      method: "POST",
-      headers: { "x-hub-signature-256": signPayload(rawBody, appSecret) },
-      body: rawBody,
-    });
-    const validRes = await postHandler({ request: validReq });
-    expect(validRes.status).toBe(200);
   });
 
   it("2, 3, 4 e 5. Persiste mensagem antes do HTTP 200, processa pelo worker real com Gemini 2.5 Flash e cria pedido de R$ 96,00 calculado pelo PostgreSQL", async () => {

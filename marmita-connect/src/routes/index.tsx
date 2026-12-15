@@ -274,7 +274,7 @@ function AuthPage() {
             Marmitaria · SaaS
           </div>
           <p className="mt-5 max-w-[26ch] text-sm opacity-80">
-            Pedidos do WhatsApp, fiado semanal e cobrança automática em um só painel.
+            Vendas do WhatsApp, fiado e recebimentos em um só painel.
           </p>
         </div>
       </header>

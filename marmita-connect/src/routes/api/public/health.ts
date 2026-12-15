@@ -271,7 +271,7 @@ export async function handleHealthRequest(
   const bundleVerification: BuiltBundleVerificationResult =
     deps?.bundleInspectionOverride ??
     inspectBuiltFrontendBundleFromDisk({
-      rootDir: deps?.bundleRootDir,
+      ...(deps?.bundleRootDir ? { rootDir: deps.bundleRootDir } : {}),
       env: {
         ...process.env,
         ...(deps?.frontendConfigOverride?.viteSupabaseUrl !== undefined

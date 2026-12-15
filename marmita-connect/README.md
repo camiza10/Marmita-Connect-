@@ -2,6 +2,8 @@
 
 SaaS de gestão para marmitarias com recebimento de pedidos via WhatsApp Cloud API (Meta), extração estruturada com Google Gemini (`gemini-2.5-flash`), confirmação financeira pela marmitaria (`OK` / `OKK`), controle de Contas a Receber (Fiado) com baixa FIFO parcial/total e Dashboard em tempo real.
 
+[Configuração da integração oficial do WhatsApp Business e Coexistência](docs/MISSAO_14_META.md)
+
 ## Stack Tecnológica (Infraestrutura 100% Independente)
 
 - **Frontend & SSR / Server Functions**: TanStack Start + React 19 + Tailwind CSS v4

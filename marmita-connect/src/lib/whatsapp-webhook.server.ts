@@ -1,3 +1,4 @@
+import { requireWhatsAppQueue } from "./whatsapp-environment";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
@@ -258,8 +259,8 @@ export async function releaseWhatsAppMessageLockSafe(
     lastError?: string | null;
     nextRetryAt?: string | null;
     leaseGeneration?: number | string | null;
-    orderId?: string | null;
-    parsed?: Record<string, unknown> | null;
+    orderId?: string | null | undefined;
+    parsed?: Record<string, unknown> | null | undefined;
   },
 ): Promise<boolean> {
   const validStatuses = new Set(["aguardando", "registrado", "revisar", "ignorado", "erro"]);
@@ -395,9 +396,10 @@ async function resolveActiveConnectionCached(
   phoneNumberId: string,
   cache: Map<
     string,
-    Promise<{ company_id: string; whatsapp_business_account_id: string } | null>
+    Promise<{ company_id: string; whatsapp_business_account_id: string; display_phone_number: string | null } | null>
   >,
-): Promise<{ company_id: string; whatsapp_business_account_id: string } | null> {
+): Promise<{ company_id: string; whatsapp_business_account_id: string; display_phone_number: string | null } | null> {
+  if (phoneNumberId.startsWith("qr:")) return null;
   const existing = cache.get(phoneNumberId);
   if (existing) {
     return existing;
@@ -405,7 +407,7 @@ async function resolveActiveConnectionCached(
   const pending = (async () => {
     const conn = await supabaseAdmin
       .from("whatsapp_connections")
-      .select("company_id, whatsapp_business_account_id")
+      .select("company_id, whatsapp_business_account_id, display_phone_number")
       .eq("phone_number_id", phoneNumberId)
       .eq("status", "ativo")
       .maybeSingle();
@@ -657,7 +659,7 @@ export async function enqueueMetaMessages(
     customSupabase ?? (await import("@/integrations/supabase/client.server")).supabaseAdmin;
   const connCache = new Map<
     string,
-    Promise<{ company_id: string; whatsapp_business_account_id: string } | null>
+    Promise<{ company_id: string; whatsapp_business_account_id: string; display_phone_number: string | null } | null>
   >();
   const nowMs = options?.nowMs ?? Date.now();
 
@@ -695,7 +697,8 @@ export async function enqueueMetaMessages(
         skippedIds.push(m.messageId);
         return;
       }
-      if (m.wabaId && m.wabaId !== connData.whatsapp_business_account_id) {
+      if (!m.wabaId || m.wabaId !== connData.whatsapp_business_account_id ||
+          (connData.display_phone_number && m.from.replace(/\D/g, "") === connData.display_phone_number.replace(/\D/g, ""))) {
         skippedIds.push(m.messageId);
         return;
       }
@@ -797,7 +800,7 @@ export async function enqueueMetaBusinessEchoes(
     customSupabase ?? (await import("@/integrations/supabase/client.server")).supabaseAdmin;
   const connCache = new Map<
     string,
-    Promise<{ company_id: string; whatsapp_business_account_id: string } | null>
+    Promise<{ company_id: string; whatsapp_business_account_id: string; display_phone_number: string | null } | null>
   >();
   const nowMs = options?.nowMs ?? Date.now();
 
@@ -805,12 +808,6 @@ export async function enqueueMetaBusinessEchoes(
   const lanesByRecipient = new Map<string, ExtractedBusinessEcho[]>();
 
   for (const echo of echoes) {
-    const cmd = echo.text.trim();
-    if (cmd !== "OK" && cmd !== "OKK") {
-      skippedIds.push(echo.messageId);
-      continue;
-    }
-
     const batchKey = `${echo.phoneNumberId}:${echo.messageId}`;
     if (seenBatchKeys.has(batchKey)) {
       skippedIds.push(echo.messageId);
@@ -842,7 +839,9 @@ export async function enqueueMetaBusinessEchoes(
         skippedIds.push(echo.messageId);
         return;
       }
-      if (echo.wabaId && echo.wabaId !== connData.whatsapp_business_account_id) {
+      const businessPhone = (connData.display_phone_number || echo.businessDisplayPhone || "").replace(/\D/g, "");
+      if (!echo.wabaId || echo.wabaId !== connData.whatsapp_business_account_id ||
+          !businessPhone || echo.from.replace(/\D/g, "") !== businessPhone) {
         skippedIds.push(echo.messageId);
         return;
       }
@@ -856,6 +855,17 @@ export async function enqueueMetaBusinessEchoes(
           : new Date(nowMs).toISOString();
       const normalizedPhone = phoneKey(echo.to) || echo.to || "sem-telefone";
 
+      if (cmd !== "OK" && cmd !== "OKK") {
+        // Cardápio e conversa manual fornecem contexto ao Gemini, sem criar trabalho financeiro.
+        const history = await supabaseAdmin.from("whatsapp_messages").insert({
+          company_id: companyId, phone: normalizedPhone, direction: "outbound",
+          body: cmd.slice(0, 2000), status: "ignorado", message_uid: uid, source: "whatsapp_echo",
+          phone_number_id: echo.phoneNumberId, received_at: receivedAt,
+        });
+        if (history.error && history.error.code !== "23505") throw new Error("Falha ao guardar contexto comercial.");
+        skippedIds.push(echo.messageId);
+        return;
+      }
       const ins = await supabaseAdmin
         .from("whatsapp_messages")
         .insert({
@@ -1065,6 +1075,7 @@ export async function drainWhatsAppQueue(options?: {
   heartbeatIntervalMs?: number;
   supabase?: SupabaseClient<Database>;
 }): Promise<{ claimed: number; processed: number; failed: number; workerId: string }> {
+  requireWhatsAppQueue();
   const supabaseAdmin =
     options?.supabase ?? (await import("@/integrations/supabase/client.server")).supabaseAdmin;
   const limit = Math.min(Math.max(1, options?.limit ?? 15), 100);
@@ -1248,12 +1259,12 @@ export async function drainWhatsAppQueue(options?: {
     }
 
     let leaseLost = false;
-    let heartbeatInFlight: Promise<boolean> | null = null;
+    const heartbeat: { pending: Promise<boolean> | null } = { pending: null };
 
     const triggerHeartbeat = (): Promise<boolean> => {
       if (leaseLost) return Promise.resolve(false);
-      if (heartbeatInFlight) return heartbeatInFlight;
-      heartbeatInFlight = renewWhatsAppMessageLockSafe(
+      if (heartbeat.pending) return heartbeat.pending;
+      heartbeat.pending = renewWhatsAppMessageLockSafe(
         supabaseAdmin,
         row.id,
         workerId,
@@ -1272,9 +1283,9 @@ export async function drainWhatsAppQueue(options?: {
           return false;
         })
         .finally(() => {
-          heartbeatInFlight = null;
+          heartbeat.pending = null;
         });
-      return heartbeatInFlight;
+      return heartbeat.pending;
     };
 
     const renewTimer = setInterval(() => {
@@ -1286,6 +1297,13 @@ export async function drainWhatsAppQueue(options?: {
         return;
       }
 
+      if (row.phone_number_id?.startsWith("qr:")) {
+        const closed = await releaseWhatsAppMessageLockSafe(supabaseAdmin, row.id, workerId, "ignorado", {
+          lastError: "Integração desativada.", leaseGeneration: rowLeaseGen, nextRetryAt: null,
+        });
+        if (closed) processed++;
+        return;
+      }
       if (row.direction === "outbound" || row.source === "whatsapp_echo") {
         const parsedObj = (row.parsed ?? {}) as {
           echo_meta?: Partial<ExtractedBusinessEcho>;
@@ -1318,8 +1336,8 @@ export async function drainWhatsAppQueue(options?: {
           return;
         }
 
-        if (heartbeatInFlight) {
-          await heartbeatInFlight;
+        if (heartbeat.pending) {
+          await heartbeat.pending;
         }
         if (leaseLost || !hasActiveInProcessMessageLock(row.id, workerId, rowLeaseGen)) {
           return;
@@ -1335,13 +1353,13 @@ export async function drainWhatsAppQueue(options?: {
             messageId: row.id,
             workerId,
             leaseGeneration: rowLeaseGen,
-            waitForHeartbeat: async () => (heartbeatInFlight ? await heartbeatInFlight : !leaseLost),
+            waitForHeartbeat: async () => (heartbeat.pending ? await heartbeat.pending : !leaseLost),
             isLeaseLost: () => leaseLost,
           },
         );
 
-        if (heartbeatInFlight) {
-          await heartbeatInFlight;
+        if (heartbeat.pending) {
+          await heartbeat.pending;
         }
         if (
           (echoRes as { leaseLost?: boolean })?.leaseLost ||
@@ -1490,8 +1508,8 @@ export async function drainWhatsAppQueue(options?: {
         return;
       }
 
-      if (heartbeatInFlight) {
-        await heartbeatInFlight;
+      if (heartbeat.pending) {
+        await heartbeat.pending;
       }
       if (leaseLost || !hasActiveInProcessMessageLock(row.id, workerId, rowLeaseGen)) {
         return;
@@ -1518,8 +1536,8 @@ export async function drainWhatsAppQueue(options?: {
         },
       );
 
-      if (heartbeatInFlight) {
-        await heartbeatInFlight;
+      if (heartbeat.pending) {
+        await heartbeat.pending;
       }
       if (
         (incomingRes as { leaseLost?: boolean })?.leaseLost ||
@@ -1564,8 +1582,8 @@ export async function drainWhatsAppQueue(options?: {
       const rawErrMsg = err instanceof Error ? err.message : String(err);
       const safeErrMsg = sanitizeFreeTextForOperationalLog(rawErrMsg);
 
-      if (heartbeatInFlight) {
-        await heartbeatInFlight.catch(() => false);
+      if (heartbeat.pending) {
+        await heartbeat.pending.catch(() => false);
       }
 
       if (
@@ -1698,6 +1716,7 @@ export async function processVerifiedBusinessEcho(
     isLeaseLost?: () => boolean;
   },
 ) {
+  if (echo.phoneNumberId.startsWith("qr:")) return { skipped: true, reason: "INTEGRACAO_DESATIVADA" };
   const commandText = echo.text.trim();
   if (commandText !== "OK" && commandText !== "OKK") {
     return { skipped: true, reason: "COMANDO_NAO_RECONHECIDO" };
